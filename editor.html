@@ -14,7 +14,6 @@ body .mhr-actions button:disabled { opacity:.55; cursor:default }
 #reset::before { content:"↶"; font:18px/16px system-ui }
 textarea { flex:1; resize:none; min-height:0; padding:10px 12px; border:1px solid var(--vscode-panel-border); border-top:0; border-radius:0 0 7px 7px; background:var(--vscode-editor-background); color:var(--vscode-editor-foreground); font:var(--vscode-editor-font-size)/1.55 var(--vscode-editor-font-family); tab-size:2 }
 textarea:focus { outline:1px solid var(--vscode-focusBorder); outline-offset:-1px }
-#mappings { margin:0; max-height:28vh; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; padding:6px 12px; color:var(--vscode-textLink-foreground); background:var(--vscode-textCodeBlock-background); border-inline:1px solid var(--vscode-panel-border); font:12px/1.6 var(--vscode-editor-font-family,monospace); user-select:text }
 @media(max-width:520px) { header:has(#send:not([hidden])) #title { display:none } }
 </style>
 </head>
@@ -24,18 +23,24 @@ textarea:focus { outline:1px solid var(--vscode-focusBorder); outline-offset:-1p
   <button hidden id="reset"></button>
   <span id="title"></span>
   <button hidden id="env" class="mhr-env"><span></span></button>
+  <button hidden id="variables" class="mhr-vars">{…}</button>
 </header>
-<pre hidden id="mappings" tabindex="0"></pre>
+<div hidden id="fields" class="mhr-hints"></div>
 <textarea hidden spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
 <script nonce="__NONCE__">
+__DRAFT__
 const api = acquireVsCodeApi();
 const field = document.querySelector('textarea');
 const title = document.querySelector('#title');
 const env = document.querySelector('#env');
 const send = document.querySelector('#send');
 const reset = document.querySelector('#reset');
-const mappings = document.querySelector('#mappings');
-let pending;
+const variables = document.querySelector('#variables');
+const draft = bindDraft(field, document.querySelector('#fields'), (text,temporary) => {
+  update();
+  api.postMessage({type:'change', id, text, temporary});
+});
+variables.onclick = () => api.postMessage({type:'variables', id});
 let id, original, sendLabel, sendingLabel;
 function update() {
   reset.disabled = field.value === original;
@@ -44,19 +49,9 @@ function update() {
   send.lastElementChild.hidden = !line;
   send.lastElementChild.textContent = line ? line[1].toUpperCase() : '';
 }
-function change() {
-  update();
-  api.postMessage({type:'change', id, text:field.value});
-  clearTimeout(pending);
-  pending = setTimeout(() => api.postMessage({type:'mappings', id}), 180);
-}
-window.addEventListener('focus', () => {
-  if (id && field.value.includes('{{')) api.postMessage({type:'mappings', id});
-});
-field.oninput = change;
-reset.onclick = () => { field.value = original; change(); field.focus(); };
+reset.onclick = () => draft.reset();
 env.onclick = () => api.postMessage({type:'environment', id});
-send.onclick = () => api.postMessage({type:'send', id, text:field.value});
+send.onclick = () => api.postMessage({type:'send', id, text:draft.template()});
 field.onkeydown = event => {
   if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.isComposing) {
     event.preventDefault();
@@ -65,13 +60,13 @@ field.onkeydown = event => {
 };
 window.addEventListener('message', ({data}) => {
   if (data.type === 'load') {
-    clearTimeout(pending);
-    mappings.hidden = true;
-    mappings.textContent = '';
     id = data.id;
-    original = data.original ?? '';
+    original = data.data?.initial.text ?? '';
+    const empty = {text:'',slots:[]};
+    draft.show(data.data ?? {initial:empty,draft:empty,fields:[]});
+    variables.hidden = !id;
+    variables.title = data.variables;
     title.textContent = title.title = data.title;
-    field.value = data.text ?? '';
     field.setAttribute('aria-label', data.editor);
     env.hidden = reset.hidden = send.hidden = field.hidden = !id;
     reset.textContent = data.reset;
@@ -83,17 +78,12 @@ window.addEventListener('message', ({data}) => {
     if (id) field.focus();
   }
   if (data.id !== id) return;
-  if (data.type === 'mappings') {
-    mappings.textContent = data.mappings;
-    mappings.hidden = !data.mappings;
-    mappings.scrollTop = 0;
-  }
   if (data.label) {
     env.firstElementChild.textContent = env.title = data.label;
     env.dataset.selected = String(data.selected);
   }
   if (typeof data.busy === 'boolean') {
-    env.disabled = send.disabled = data.busy;
+    variables.disabled = env.disabled = send.disabled = data.busy;
     send.firstElementChild.textContent = data.busy ? sendingLabel : sendLabel;
   }
 });

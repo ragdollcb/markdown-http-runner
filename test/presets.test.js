@@ -1,0 +1,69 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { tmpdir } = require('node:os');
+const { requestParameters, relevantPresets, presetLiteral } = require('../presets');
+const { expandDraft, requestFields } = require('../fields');
+const { environmentStore } = require('../environments');
+const { parseRequest } = require('../http');
+
+test('public, private and shared preset lists merge by key and never become request variables', t => {
+  const dir = fs.mkdtempSync(path.join(tmpdir(),'preset-test-'));
+  t.after(() => fs.rmSync(dir,{recursive:true,force:true}));
+  const save = (name,data) => fs.writeFileSync(path.join(dir,name),JSON.stringify(data));
+  save('http-client.env.json', {
+    $shared:{$presets:{city:['shared'],enabled:[true,false]}},
+    dev:{city:'home',$presets:{city:['public'],page:[1,2]}},
+    other:{$presets:{page:[3]}}
+  });
+  save('http-client.private.env.json',{dev:{$presets:{city:['private'],bad:[{},null,'ok']}}});
+  const store = environmentStore(s=>s);
+  const envs = store.preview({fsPath:path.join(dir,'demo.md')},dir);
+  assert.deepEqual({...store.presets(envs,['dev','other'])},
+    {city:['private'],enabled:[true,false],page:[3],bad:['ok']});
+  assert.deepEqual({...store.values(envs,['dev'])},{city:'home'});
+});
+
+test('scalars can be replaced independently without rewriting unrelated request text', () => {
+  const text = 'POST https://example.org/?id=4&x=a+b\nX-Id: 7\n\n{"id":9007199254740993, "user":{"id":2,"name":"A\\"B"},"items":[false,2]}';
+  const params = requestParameters({text});
+  const get = id => params.find(p => p.id === id + '#1');
+  assert.equal(get('query.x').value,'a b');
+  assert.equal(presetLiteral(get('query.x'),'中&+'),'%E4%B8%AD%26%2B');
+  assert.equal(presetLiteral(get('header.X-Id'),'a\nX-Test: 1'),undefined);
+  assert.equal(presetLiteral(get('body.items[0]'),false),'false');
+  assert.equal(presetLiteral(get('body.items[0]'),'yes'),undefined);
+  assert.equal(presetLiteral(get('body.items[1]'),'02'),undefined);
+  assert.equal(get('body.user.name').value,'A"B');
+  assert.equal(presetLiteral(get('body.user.name'),'a"b'),JSON.stringify('a"b'));
+  const id = get('body.user.id');
+  const draft = text.slice(0,id.start)+presetLiteral(id,'20')+text.slice(id.end);
+  assert.equal(draft,text.replace('"id":2','"id":20'));
+  assert.equal(get('body.id').value,'9007199254740993');
+});
+
+test('only matching choices reach the editor including placeholder aliases and header casing', () => {
+  const snapshot = expandDraft('POST {{base_url}}/x\nX-TEST: a\n\n{"user":"{{username}}"}',
+    {base_url:'https://localhost',username:'abc'},false);
+  const config = {base_url:['http://localhost'],username:['abc'],unused:['private'],'x-test':['b']};
+  const result = relevantPresets(config,[snapshot],[]);
+  assert.deepEqual({...result},{base_url:config.base_url,username:['abc'],'X-TEST':['b']});
+  assert.doesNotMatch(JSON.stringify(result),/private/);
+});
+
+test('both READMEs contain a working table demo and a parseable environment example', () => {
+  for (const file of ['README.md','README.zh-CN.md']) {
+    const md = fs.readFileSync(path.join(__dirname,'..',file),'utf8').replaceAll('\r','');
+    const example = md.match(/\x60{4}markdown\n([\s\S]*?)\n\x60{4}/)[1].split('\n');
+    const start = example.indexOf('\x60\x60\x60http');
+    const hints = requestFields(example,{start,end:example.length - 1});
+    assert.deepEqual(hints.input.find(f=>f.key === 'city').choices,['Paris','Tokyo']);
+    const [,json,template] = md.match(/\x60{3}json\n([^\x60]*?\$presets[^\x60]*?)\n\x60{3}\n\n\x60{3}http\n([^\x60]+)\n\x60{3}/);
+    const {local} = JSON.parse(json);
+    const expanded = expandDraft(template,local,false);
+    const request = parseRequest(template,local,x=>x);
+    assert.equal(request.url.pathname,'/search');
+    assert.equal(Object.keys(relevantPresets(local.$presets,[expanded],[])).length,6);
+  }
+});

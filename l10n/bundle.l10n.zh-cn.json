@@ -49,5 +49,17 @@
   "Cannot resolve the host name.": "无法解析主机名。",
   "Connection refused. Check the address and port.": "连接被拒绝，请检查地址和端口。",
   "Request timed out.": "请求超时。",
-  "Press Enter to send": "按回车键发送"
+  "Press Enter to send": "按回车键发送",
+  "Temporary variables": "临时变量",
+  "Exit": "退出",
+  "Response fields": "出参说明",
+  "Parameter presets": "参数预选值",
+  "Search or enter a value": "搜索或输入自定义值",
+  "Add preset": "添加预选值",
+  "Delete preset": "删除预选值",
+  "Apply": "应用",
+  "Save": "保存",
+  "Temporary": "临时",
+  "Check the value type.": "请检查值的类型。",
+  "No parameters found.": "未找到可设置的参数。"
 }

@@ -24,7 +24,7 @@ function fixture(method = 'GET', policy) {
     ThemeIcon: class { constructor(id) { this.id = id; } },
     languages: { registerCodeLensProvider(_, provider) { lenses = provider; } },
     workspace: {
-      isTrusted: true, getWorkspaceFolder: () => undefined, openTextDocument: async () => document,
+      isTrusted: true, textDocuments: [document], getWorkspaceFolder: () => undefined, openTextDocument: async () => document,
       onDidChangeConfiguration() {},
       onDidCloseTextDocument(fn) { close = fn; }, onDidChangeTextDocument(fn) { change = fn; }, asRelativePath: () => 'demo.md',
       getConfiguration: () => ({ get: (key, fallback) => key === 'confirmRequests' && policy ? policy : fallback })
@@ -48,18 +48,20 @@ function fixture(method = 'GET', policy) {
     './http': require('../http'),
     './response': { responseView: () => ({ dispose() {}, send: (_, req, template) => calls.push(['request', req, template]) }) },
     './privacy': require('../privacy'),
-    './environments': { environmentStore: t => ({ ...require('../environments').environmentStore(t), read: async () => envs }) }
+    './fields': require('../fields'),
+    './presets': require('../presets'),
+    './environments': { environmentStore: t => ({ ...require('../environments').environmentStore(t), preview: () => envs, read: async () => envs }) }
   };
-  vm.runInNewContext(source, { module: mod, require: name => modules[name] || require(name) });
+  vm.runInNewContext(source, { Buffer, module: mod, require: name => modules[name] || require(name) });
   const provider = mod.exports.activate({ subscriptions: [], asAbsolutePath: name => require.resolve('../' + name),
     extension: { id: 'monstercat.markdown-http-runner' } });
   editor.resolveWebviewView({ onDidDispose() {}, webview: {
     onDidReceiveMessage(fn) { message = fn; }, postMessage(data) { updates.push(data); }
   } });
   const md = provider.extendMarkdownIt({ renderer: { rules: { fence: () => '<pre/>' } } });
-  function render(overrides = {}) {
+  function render(overrides = {}, resourceProvider) {
     const token = { map: [0, 3], markup: '```', info: 'http', content: method + ' http://localhost/example\n', ...overrides };
-    return md.renderer.rules.fence([token], 0, {}, { currentDocument: uri });
+    return md.renderer.rules.fence([token], 0, {}, { currentDocument: uri, resourceProvider });
   }
   const link = { path: new URL(render().match(/href="([^"]+)"/)[1]).pathname };
   return { api, calls, warnings, errors, document, envs, render, link, updates, message, commands, lenses,
@@ -76,6 +78,43 @@ test('renders a stable opaque link for a supported fence only', () => {
   assert.equal(f.render({ content: '' }), '<pre/>');
   f.api.workspace.isTrusted = false;
   assert.equal(f.render(), '<pre/>');
+});
+
+test('inline drafts require an authenticated payload and reject replay after send or clear', async () => {
+  const f = fixture();
+  const html = f.render({}, {asWebviewUri() {}});
+  const {key} = JSON.parse(Buffer.from(html.match(/data-draft="([^"]+)"/)[1], 'base64'));
+  const crypto = require('node:crypto');
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm',Buffer.from(key,'base64'),iv);
+  const text = 'GET http://localhost/changed';
+  const bytes = cipher.update(JSON.stringify({action:'draft', text, sequence:1}));
+  const encrypted = Buffer.concat([iv, bytes,cipher.final(),cipher.getAuthTag()]).toString('base64url');
+  const url = f.link.path + '/apply/' + encrypted;
+  assert.doesNotMatch(url,/localhost/);
+  await f.action(url);
+  await f.action(url);
+  const closeIv = crypto.randomBytes(12);
+  const closeCipher = crypto.createCipheriv('aes-256-gcm', Buffer.from(key,'base64'),closeIv);
+  const closeBytes = closeCipher.update(JSON.stringify({action:'close',text,sequence:2}));
+  await f.action(f.link.path + '/apply/' + Buffer.concat([closeIv,closeBytes,closeCipher.final(),closeCipher.getAuthTag()]).toString('base64url'));
+  assert.ok(!f.calls.some(c => c[0] === 'markdown.preview.refresh'));
+  await f.action(url + 'xx');
+  f.commands.get('markdownHttpRunner.clear')();
+  await f.action(url);
+  assert.deepEqual(f.calls.filter(c => c[0] === 'request').map(c => c[2]), [text]);
+  assert.doesNotMatch(f.render(),/data-draft/);
+});
+
+test('only interactive previews receive the variables referenced by the current block', () => {
+  const f = fixture();
+  f.envs.set('$shared', {base_url:'https://local.test',other:'private'});
+  const token = {content:'GET {{base_url}}/users\n'};
+  assert.doesNotMatch(f.render(token), /data-draft/);
+  const html = f.render(token,{asWebviewUri(){}});
+  const raw = Buffer.from(html.match(/data-draft="([^"]+)"/)[1],'base64').toString();
+  assert.equal(JSON.parse(raw).initial.text,'GET https://local.test/users');
+  assert.doesNotMatch(raw,/private/);
 });
 
 test('source actions and preview use the same draft and invalidate old actions together', async () => {
@@ -220,25 +259,25 @@ test('toolbar uses the first request method and only shows environment variable 
   assert.equal(load.busy, false);
 });
 
-test('live draft mappings track shared values, new placeholders, environment switches and clear', async () => {
+test('draft values are expanded in place and temporary edits stay out of environment files', async () => {
   const f = fixture();
   f.envs.set('$shared', { username: 'shared', unused: 'private' });
   f.envs.set('dev', { username: 'local' });
-  f.envs.set('stage', { username: 'staging' });
   await f.action(f.link.path + '/edit');
   const id = f.updates.findLast(m => m.type === 'load').id;
-  const latest = () => f.updates.findLast(m => m.type === 'mappings').mappings;
-  f.message({ id, type:'change', text:'GET https://example.test/{{username}}/{{username}}' });
-  await f.message({ id, type:'mappings' });
-  assert.equal(latest(), '{{username}} → shared');
-  for (const [name, expected] of [['dev','local'],['stage','staging']]) {
-    f.api.window.showQuickPick = async items => items.filter(item => item.label === name);
-    await f.message({ id, type:'environment' });
-    assert.equal(latest(), '{{username}} → ' + expected);
-  }
-  f.message({ id, type:'change', text:'GET https://example.test' });
-  await f.message({ id, type:'mappings' });
-  assert.equal(latest(), '');
+  const latest = () => f.updates.findLast(m => m.type === 'load');
+  f.message({ id, type:'change', text:'GET https://example.test/{{username}}?page=7' });
+  await f.action(f.link.path + '/edit');
+  assert.equal(latest().text, 'GET https://example.test/shared?page=7');
+  assert.doesNotMatch(JSON.stringify(latest()), /private/);
+  f.api.window.showQuickPick = async items => items.find(item => item.name === 'username');
+  f.api.window.showInputBox = async () => 'demo';
+  await f.message({ id, type:'variables' });
+  assert.equal(latest().text, 'GET https://example.test/demo?page=7');
+  assert.equal(f.envs.get('$shared').username, 'shared');
+  f.api.window.showQuickPick = async items => items.filter(item => item.label === 'dev');
+  await f.message({ id, type:'environment' });
+  assert.equal(latest().text, 'GET https://example.test/local?page=7');
 });
 
 test('selects environments per document and escapes labels', async () => {

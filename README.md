@@ -23,8 +23,9 @@ The list is also available in the other two editors, including when CodeLens is 
 | Action | What happens |
 | --- | --- |
 | **Send Request** | Runs the original example. A reusable response panel shows status, elapsed time, decoded bytes, formatted JSON, headers and the request template. |
-| **Edit** | Opens a draft in the bottom panel. Change the method, URL, headers or body and press `Ctrl+Enter` (`Cmd+Enter` on macOS). **Reset** restores the original. |
+| **Edit** | Edit resolved values directly in the preview code block. Use **Send draft** to test, **Exit** to keep the draft in memory and return to the example, or **Reset** to undo edits. Source and rich-text editors use the bottom panel with Ctrl+Enter or Cmd+Enter. |
 | **Environment** | Selects one or more environments for this document. The toolbar shows the selected names. |
+| **Presets ▾** | [Switch parameter values](#parameter-presets). Select a parameter marked ▾ or click **＋** to add a temporary value. |
 
 ## Try the city search
 
@@ -67,6 +68,10 @@ http.createServer(async (req, res) => {
 **2. Paste this entire block into a local Markdown file** in a trusted workspace, including the backticks.
 
 ````markdown
+| Parameter | Type | Options | Description |
+| --- | --- | --- | --- |
+| city | string | Paris, Tokyo | City |
+
 ```http
 POST http://127.0.0.1:8000/search
 Content-Type: application/json
@@ -78,6 +83,56 @@ Content-Type: application/json
 **3. Open the built-in Markdown preview** with `Ctrl+Shift+V` (`Cmd+Shift+V` on macOS). Click **Send Request** to send the POST. If VS Code asks to open an extension link, check that it targets `monstercat.markdown-http-runner`.
 
 **4. Click Edit**, replace `Paris` with `Tokyo` and send from the panel. The response now lists Tokyo Tower and Ueno Park. The preview still says Paris.
+
+## Parameter presets
+
+**Try it without a configuration file.** Copy both the table and the HTTP block from the example above. Choose **Edit → city · Paris ▾ → Tokyo**. The body changes to `{"city": "Tokyo"}`. Choose **Send draft** to send or **Reset** to restore the original value.
+
+### Read options from Markdown
+
+Place the parameter table near its request. Use **Options**, **Enum**, **Allowed values**, **Choices**, **可选值** or **枚举值** as the column heading. Separate values with commas, semicolons or `<br>`. Use a JSON array in the environment file for sentences containing commas. For a missing parameter, click its hint to insert it before choosing a value.
+
+### Read options from environment files
+
+Merge the following example into `http-client.env.json` alongside your document, refresh the preview and select `local`. The request below works with the local example server above.
+
+
+```json
+{
+  "local": {
+    "base_url": "http://127.0.0.1:8000",
+    "username": "demo",
+    "$presets": {
+      "city": ["Paris", "Tokyo"],
+      "username": ["demo", "guest"],
+      "query.page": [1, 2, 3],
+      "header.Content-Type": ["application/json", "text/plain"],
+      "user.role": ["guest", "admin"],
+      "enabled": [true, false]
+    }
+  }
+}
+```
+
+```http
+POST {{base_url}}/search?page=1
+Content-Type: application/json
+
+{"city":"Paris","username":"{{username}}","user":{"role":"guest"},"enabled":true}
+```
+
+Use parameter names, variable names or nested paths. Qualify names with `query.page`, `header.Content-Type` or `body.user.role` to distinguish similar fields. Query values are URL encoded. JSON strings, numbers and booleans retain their types.
+
+Private files override public lists with the same key. Selected environments override `$shared.$presets` in picker order. Markdown choices are appended and duplicates removed. Presets leave the initial environment values unchanged.
+
+### Manage temporary values
+
+1. Select **＋** and search for a parameter, or open its ▾ menu.
+2. Type a custom value. Choose **Apply** to change the draft or **Add preset** to keep it in the temporary list.
+3. Use the pencil and delete buttons beside temporary values. Choices from Markdown and environment files are read-only.
+4. Temporary lists belong to one request and survive **Exit**. Switching environments, changing the source block, closing the document or running **Clear temporary data** discards them.
+
+The extension never collects presets from request history or rewrites Markdown or environment files. Enabling `markdownHttpRunner.maskSensitive` hides preset controls.
 
 ## Switch environments
 
@@ -91,13 +146,21 @@ Click **Environment**, check `local` and press Enter. Clear all selections to us
 
 The extension looks for the nearest directory containing `http-client.env.json` or `http-client.private.env.json`, starting beside the document and stopping at the workspace root. Private values override public ones within the same environment. Selected environments override `$shared` in picker order. Use `{{name}}` in URLs, headers and bodies. Closing the document clears its environment selection.
 
+Select **{…}** beside the environment to override a variable for this document. Switching environments, resetting variables, closing the document or clearing temporary data discards overrides. No environment files are written. Untouched placeholders follow environment changes. Edited values stay literal. Drafts retain placeholders when masking is enabled.
+
+### Parameter hints
+
+In trusted workspaces the built-in preview prepares drafts so **Edit** and **Exit** switch only the current block. With masking off, referenced environment values are loaded into the preview ahead of time. Refresh the preview after editing environment files. The bottom panel remains available when preview scripts are unavailable or an environment file exceeds 256 KiB.
+
+Use nearby Markdown tables under Request parameters and Response fields headings. Common English and Chinese column names for field, type, required, description, example and location are recognized. Click a field to find it or insert a query parameter, header or top-level JSON property. Check example values before sending. Hover over a JSON key or open **Response fields** to inspect output descriptions. Custom tables and nested schemas may require manual editing.
+
 ### Data retention
 
 Choose **Clear temporary data** in the response panel or run **Markdown HTTP Runner: Clear temporary data**. This cancels the current request, closes the response panel, releases connections and clears drafts and environment selections for all documents in this window. Source files, environment files and the system clipboard are untouched. Use **Clear** to discard only the current response.
 
 ### Response panel
 
-- Masking is off by default. Mappings, request details, responses and copies can contain credentials. For demos, enable `markdownHttpRunner.maskSensitive` in user settings and resend to mask common fields such as Authorization, Cookie, token, password and API keys. Matching depends on field names. Free text and custom fields can still contain sensitive values. Source documents, Markdown previews and editable drafts retain their original text.
+- Masking is off by default. Drafts, request details, responses and copies can contain credentials. For demos, enable `markdownHttpRunner.maskSensitive` in user settings and resend to mask common fields such as Authorization, Cookie, token, password and API keys. Matching depends on field names. Free text and custom fields can still contain sensitive values. Source documents, Markdown previews and editable drafts retain their original text.
 - **Copy as cURL** builds a POSIX shell command from the resolved request. Replace masked values (`***`) before running it.
 - Click a triangle to fold a JSON object or array. Large responses use pages of about 65,536 UTF-16 code units. Large or complex JSON falls back to plain text. Press `Ctrl+F` or `⌘F` to search the entire active tab, `Enter` or `Shift+Enter` to navigate, and `Esc` to exit. Copy includes all pages.
 - Binary responses show the media type and byte count. Connect shows new connection setup time or reuse. TTFB approximates the time from starting the request to receiving response headers, including connection setup. Download covers body reading and decompression after headers arrive.
@@ -108,7 +171,7 @@ The extension reads environment files on demand without keeping a long-lived var
 
 - Requests now run directly through Undici. Review the destination before sending. The extension does not inherit httpYac settings, scripts, proxy configuration or cookies. Script blocks and file directives are rejected. Redirects are shown as responses.
 - Use GET, HEAD, POST, PUT, PATCH, DELETE or OPTIONS with an absolute HTTP(S) URL. Separate headers and the UTF-8 body with a blank line. Values are substituted as text.
-- The panel handles one request at a time, including live SSE updates. **Cancel** stops the client. The response panel's send button rechecks the original or unchanged draft and uses the current environment. The draft shows referenced variables and updates their values when you switch environments. **HTTP request** shows the resolved text and mappings captured at send time. Select **Template** to inspect the original placeholders. The decoded body limit is 16 MiB.
+- The panel handles one request at a time, including live SSE updates. **Cancel** stops the client. The response panel's send button rechecks the original or unchanged draft and uses the current environment. **HTTP request** shows the resolved text captured at send time. Select **Template** to inspect the original placeholders. The decoded body limit is 16 MiB.
 
 ## Good to know
 

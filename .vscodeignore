@@ -3,6 +3,9 @@
 !response.html
 !THIRD_PARTY_NOTICES.txt
 !preview.css
+!draft.js
+!presets.js
+!preview.js
 !package.json
 !package.nls*.json
 !editor.html

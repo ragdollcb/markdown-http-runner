@@ -31,22 +31,44 @@ button:disabled { opacity:.5;cursor:default }
 pre { flex:1; margin:0; padding:8px 16px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:var(--vscode-editor-font-size)/1.35 var(--vscode-editor-font-family) }
 .key { color:var(--vscode-textLink-foreground) }
 .literal { color:var(--vscode-debugTokenExpression-number) }
-#bindings { margin:0; padding:6px 16px; max-height:25vh; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--vscode-textLink-foreground); background:var(--vscode-textCodeBlock-background); font:12px/1.6 var(--vscode-editor-font-family,monospace); user-select:text }
+header, section, nav, #tools { flex-shrink:0 }
+header, nav { flex-wrap:nowrap; overflow-x:auto }
+header button,nav button { white-space:nowrap; flex-shrink:0 }
+#action { min-width:9em }
+#clear[disabled] { visibility:hidden }
+section { display:grid; grid-template-columns:minmax(0,1fr); gap:4px }
+#status, #metrics { white-space:nowrap; line-height:1.6; min-height:1.6em; overflow-x:auto; scrollbar-width:none }
+#metrics { font-size:.94em }
+#result { flex:1; min-height:0; position:relative; display:flex }
+#result pre { min-width:0 }
+#skeleton { display:none; position:absolute; inset:12px 16px; pointer-events:none }
+#result[data-waiting=true] #skeleton { display:block }
+#skeleton i, #metrics:empty::before {
+  display:block; content:""; height:.8em; margin:.4em 0 .85em; border-radius:3px;
+  background:var(--vscode-foreground); opacity:.1; width:58%;
+}
+#metrics:empty::before { margin:.4em 0; width:min(30em,80%) }
+#skeleton i:nth-child(2) { width:38%; margin-left:2em }
+#skeleton i:nth-child(3) { width:73%; margin-left:2em }
+#skeleton i:nth-child(4) { width:27% }
+.key[title] { text-decoration:underline dotted; text-underline-offset:3px; cursor:help }
 #template[aria-pressed=true] { background:var(--vscode-toolbar-activeBackground); color:var(--vscode-textLink-foreground) }
 </style>
 </head>
 <body>
 <header><b id="method"></b><span id="origin"></span><span id="masked"></span><button id="clear"></button><button id="clearAll" hidden></button><button id="action"></button></header>
 <section><strong id="status" role="status"></strong><span id="metrics"></span></section>
-<nav><button id="body"></button><button id="headers"></button><button id="request"></button><button id="copy"></button><button id="copyCurl"></button></nav>
+<nav><button id="body"></button><button id="headers"></button><button id="request"></button><button hidden id="fields"></button><button id="copy"></button><button id="copyCurl"></button></nav>
 <div id="tools"><input type="search" id="find" maxlength="1024"><button id="back">↑</button><button id="next">↓</button><span id="pages" hidden><button id="prev">◀</button><span id="page"></span><button id="more">▶</button></span></div>
-<div hidden id="bindings" tabindex="0"></div>
-<pre tabindex="0"></pre>
+<div id="result" data-waiting="true"><pre tabindex="0"></pre>
+<div id="skeleton" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
 <script nonce="__NONCE__">
 const api = acquireVsCodeApi();
 const el = id => document.getElementById(id);
 const output = document.querySelector('pre');
-const tabs = ['body','headers','request'];
+const tabs = ['body','headers','request','fields'];
+const hints = new Map();
+let waiting = false;
 let id, labels, done, tab = 'body', values = {body:'',headers:'',request:''}, curl = '';
 const size = 65536;
 let page = 0, hit = -1, query = '';
@@ -78,7 +100,7 @@ function boundary(text, index) {
 
 function display() {
   toggle.hidden = tab !== 'request' || template === resolved;
-  el('bindings').hidden = tab !== 'request' || !el('bindings').textContent;
+  el('result').dataset.waiting = String(waiting && (tab === 'body' || tab === 'headers'));
   for (const key of tabs) el(key).setAttribute('aria-pressed',key === tab);
   const text = values[tab];
   const start = boundary(text, page * size);
@@ -180,7 +202,11 @@ function formatJSON(text) {
       const span = document.createElement('span');
       span.textContent = value;
       if (!value.startsWith('"')) span.className = 'literal';
-      else if (/^\s*:/.test(text.slice(token.index + value.length, token.index + value.length + 32))) span.className = 'key';
+      else if (/^\s*:/.test(text.slice(token.index + value.length, token.index + value.length + 32))) {
+        span.className = 'key';
+        const hint = hints.get(JSON.parse(value));
+        if (hint) span.title = hint;
+      }
       parent.append(span);
     }
   }
@@ -208,7 +234,11 @@ el('clear').onclick = () => {
   api.postMessage({id,type:'clear'});
   id = undefined;
   curl = '';
-  resolved = template = el('bindings').textContent = '';
+  resolved = template = '';
+  waiting = false;
+  hints.clear();
+  tab = 'body';
+  el('fields').hidden = true;
   resetSearch();
   el('masked').textContent = el('metrics').title = '';
   el('copyCurl').disabled = el('copy').disabled = true;
@@ -235,13 +265,19 @@ window.onmessage = ({data}) => {
     el('metrics').title = labels.firstByte + ' (TTFB)';
     find.setAttribute('aria-label',labels.find);
     done = false;
-    el('bindings').textContent = data.mappings;
-    el('bindings').scrollTop = 0;
+    waiting = true;
+    hints.clear();
+    const fields = (data.fields || []).map(({key,type,description,example}) => {
+      const hint = [type,description,example].filter(Boolean).join(' · ');
+      hints.set(key,hint);
+      return key + '   ' + hint;
+    });
+    el('fields').hidden = !fields.length;
     resolved = data.resolved;
     template = data.template;
     toggle.textContent = labels.template;
     toggle.setAttribute('aria-pressed', 'false');
-    values = {body:'',headers:'',request:resolved};
+    values = {body:'',headers:'',request:resolved,fields:fields.join('\n\n')};
     for (const key of [...tabs,'copy','copyCurl','clear','clearAll']) el(key).textContent = labels[key];
     el('method').textContent = data.method;
     el('origin').textContent = data.origin;
@@ -250,12 +286,15 @@ window.onmessage = ({data}) => {
     el('metrics').textContent = '';
     el('action').hidden = false;
     el('action').textContent = labels.cancel;
-    el('clear').hidden = true;
+    el('clear').hidden = false;
+    el('clear').disabled = true;
     display();
     return;
   }
   if (!id || data.id !== id) return;
   done = !!data.done;
+  waiting = false;
+  el('result').dataset.waiting = 'false';
   if (data.error) {
     el('status').textContent = data.error;
     el('status').className = 'error';
@@ -279,12 +318,10 @@ window.onmessage = ({data}) => {
       if (tail?.nodeType === 3 && tail.length < 16384) tail.appendData(data.chunk);
       else output.append(data.chunk);
     }
-    if (done && tab === 'body' && values.body.length < size) requestAnimationFrame(() => {
-      if (data.id === id && tab === 'body' && !query) formatJSON(values.body);
-    });
+    if (done && tab === 'body' && values.body.length < size && !query) formatJSON(values.body);
   }
   if (done) {
-    el('clear').hidden = false;
+    el('clear').disabled = false;
     el('action').textContent = '↻ ' + labels.send;
   }
 };

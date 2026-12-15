@@ -49,5 +49,17 @@
   "Cannot resolve the host name.": "Název hostitele nelze přeložit.",
   "Connection refused. Check the address and port.": "Připojení odmítnuto. Zkontrolujte adresu a port.",
   "Request timed out.": "Vypršel časový limit požadavku.",
-  "Press Enter to send": "Odešlete klávesou Enter"
+  "Press Enter to send": "Odešlete klávesou Enter",
+  "Temporary variables": "Dočasné proměnné",
+  "Exit": "Ukončit",
+  "Response fields": "Pole odpovědi",
+  "Parameter presets": "Předvolby parametrů",
+  "Search or enter a value": "Hledat nebo zadat hodnotu",
+  "Add preset": "Přidat předvolbu",
+  "Delete preset": "Odstranit předvolbu",
+  "Apply": "Použít",
+  "Save": "Uložit",
+  "Temporary": "Dočasné",
+  "Check the value type.": "Zkontrolujte typ hodnoty.",
+  "No parameters found.": "Nebyly nalezeny žádné parametry."
 }

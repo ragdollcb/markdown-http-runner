@@ -49,5 +49,17 @@
   "Cannot resolve the host name.": "Hostname konnte nicht aufgelöst werden.",
   "Connection refused. Check the address and port.": "Verbindung abgelehnt. Adresse und Port prüfen.",
   "Request timed out.": "Zeitüberschreitung bei der Anfrage.",
-  "Press Enter to send": "Mit Eingabetaste senden"
+  "Press Enter to send": "Mit Eingabetaste senden",
+  "Temporary variables": "Temporäre Variablen",
+  "Exit": "Verlassen",
+  "Response fields": "Antwortfelder",
+  "Parameter presets": "Parametervorgaben",
+  "Search or enter a value": "Wert suchen oder eingeben",
+  "Add preset": "Vorgabe hinzufügen",
+  "Delete preset": "Vorgabe löschen",
+  "Apply": "Anwenden",
+  "Save": "Speichern",
+  "Temporary": "Temporär",
+  "Check the value type.": "Werttyp prüfen.",
+  "No parameters found.": "Keine Parameter gefunden."
 }

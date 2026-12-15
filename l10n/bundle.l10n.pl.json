@@ -49,5 +49,17 @@
   "Cannot resolve the host name.": "Nie można rozpoznać nazwy hosta.",
   "Connection refused. Check the address and port.": "Odmowa połączenia. Sprawdź adres i port.",
   "Request timed out.": "Przekroczono limit czasu żądania.",
-  "Press Enter to send": "Naciśnij Enter, aby wysłać"
+  "Press Enter to send": "Naciśnij Enter, aby wysłać",
+  "Temporary variables": "Zmienne tymczasowe",
+  "Exit": "Wyjdź",
+  "Response fields": "Pola odpowiedzi",
+  "Parameter presets": "Propozycje wartości",
+  "Search or enter a value": "Wyszukaj lub wpisz wartość",
+  "Add preset": "Dodaj wartość",
+  "Delete preset": "Usuń wartość",
+  "Apply": "Zastosuj",
+  "Save": "Zapisz",
+  "Temporary": "Tymczasowe",
+  "Check the value type.": "Sprawdź typ wartości.",
+  "No parameters found.": "Nie znaleziono parametrów."
 }

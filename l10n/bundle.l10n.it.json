@@ -49,5 +49,17 @@
   "Cannot resolve the host name.": "Impossibile risolvere il nome host.",
   "Connection refused. Check the address and port.": "Connessione rifiutata. Controlla indirizzo e porta.",
   "Request timed out.": "Tempo di attesa scaduto.",
-  "Press Enter to send": "Premi Invio per inviare"
+  "Press Enter to send": "Premi Invio per inviare",
+  "Temporary variables": "Variabili temporanee",
+  "Exit": "Esci",
+  "Response fields": "Campi della risposta",
+  "Parameter presets": "Valori predefiniti",
+  "Search or enter a value": "Cerca o inserisci un valore",
+  "Add preset": "Aggiungi valore",
+  "Delete preset": "Elimina valore",
+  "Apply": "Applica",
+  "Save": "Salva",
+  "Temporary": "Temporaneo",
+  "Check the value type.": "Controlla il tipo del valore.",
+  "No parameters found.": "Nessun parametro trovato."
 }

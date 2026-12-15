@@ -49,5 +49,17 @@
   "Cannot resolve the host name.": "Ana bilgisayar adı çözümlenemedi.",
   "Connection refused. Check the address and port.": "Bağlantı reddedildi. Adresi ve bağlantı noktasını kontrol edin.",
   "Request timed out.": "İstek zaman aşımına uğradı.",
-  "Press Enter to send": "Göndermek için Enter tuşuna basın"
+  "Press Enter to send": "Göndermek için Enter tuşuna basın",
+  "Temporary variables": "Geçici değişkenler",
+  "Exit": "Çık",
+  "Response fields": "Yanıt alanları",
+  "Parameter presets": "Parametre seçenekleri",
+  "Search or enter a value": "Değer ara veya gir",
+  "Add preset": "Seçenek ekle",
+  "Delete preset": "Seçeneği sil",
+  "Apply": "Uygula",
+  "Save": "Kaydet",
+  "Temporary": "Geçici",
+  "Check the value type.": "Değer türünü kontrol edin.",
+  "No parameters found.": "Parametre bulunamadı."
 }

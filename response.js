@@ -6,7 +6,7 @@ function responseView(vscode, context) {
   const t = vscode.l10n.t;
   let panel, ready, active;
   const labels = {
-    body: t('Body'), headers: t('Headers'), request: t('HTTP request'),
+    body: t('Body'), headers: t('Headers'), request: t('HTTP request'), fields: t('Response fields'),
     copy: t('Copy'), cancel: t('Cancel'), send: t('Send Request'),
     clear: t('Clear'), waiting: t('Sending…'), cancelled: t('Cancelled'),
     binary: t('Binary response'), connect: t('Connect'), reused: t('Reused'),
@@ -60,7 +60,7 @@ function responseView(vscode, context) {
     web.html = readFileSync(context.asAbsolutePath('response.html'), 'utf8').replaceAll('__NONCE__', randomUUID());
   }
 
-  async function send(transport, request, template, resend, values = {}) {
+  async function send(transport, request, template, resend, values = {}, fields = []) {
     if (active && !active.done) {
       vscode.window.showWarningMessage(t('A request is running. Cancel it first.'));
       return;
@@ -85,7 +85,7 @@ function responseView(vscode, context) {
     };
     try {
       open();
-      emit({ labels, ...requestDetails(template, values, hide, t), masked: hide,
+      emit({ labels, fields, ...requestDetails(template, values, hide), masked: hide,
         template: hide ? maskText(template) : template,
         curl: curl(request, hide), method: request.method, origin: request.url.origin });
       emit(await transport.send(request, controller.signal, emit, t));

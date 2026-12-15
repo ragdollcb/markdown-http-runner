@@ -10,11 +10,8 @@ test('masking is opt-in and mapped values respect both variable names and sensit
   const vars = {base_url:'https://example.test', value:'abc', username:'小卓', token:'secret', unused:'private'};
   const plain = requestDetails(template, vars, false);
   assert.equal(plain.resolved, 'POST https://example.test/demo\nAuthorization: Bearer abc\n\n{"who":"小卓","x":"secret"}');
-  assert.equal(plain.mappings, '{{base_url}} → https://example.test\n{{value}} → abc\n{{username}} → 小卓\n{{token}} → secret');
   const hidden = requestDetails(template, vars, true);
   assert.doesNotMatch(JSON.stringify(hidden), /abc|secret|private/);
-  assert.match(hidden.mappings, /username}} → 小卓/);
-  assert.match(requestDetails('{{missing}}', {}, false, (_, k) => 'missing ' + k).mappings, /missing missing/);
 });
 
 test('masks credential fields without changing other values or losing numeric precision', () => {

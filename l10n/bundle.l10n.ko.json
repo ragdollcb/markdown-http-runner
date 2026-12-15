@@ -49,5 +49,17 @@
   "Cannot resolve the host name.": "호스트 이름을 확인할 수 없습니다.",
   "Connection refused. Check the address and port.": "연결이 거부되었습니다. 주소와 포트를 확인하세요.",
   "Request timed out.": "요청 시간이 초과되었습니다.",
-  "Press Enter to send": "Enter 키로 보내기"
+  "Press Enter to send": "Enter 키로 보내기",
+  "Temporary variables": "임시 변수",
+  "Exit": "나가기",
+  "Response fields": "응답 필드",
+  "Parameter presets": "매개 변수 프리셋",
+  "Search or enter a value": "값 검색 또는 입력",
+  "Add preset": "프리셋 추가",
+  "Delete preset": "프리셋 삭제",
+  "Apply": "적용",
+  "Save": "저장",
+  "Temporary": "임시",
+  "Check the value type.": "값의 유형을 확인하세요.",
+  "No parameters found.": "매개 변수가 없습니다."
 }

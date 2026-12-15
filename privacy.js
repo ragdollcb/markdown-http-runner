@@ -66,10 +66,9 @@ function maskingEnabled(vscode) {
 }
 
 // 只传递当前请求引用的变量。忽略请求行之前的注释，和解析器一致。
-function requestDetails(template, values, hide, t) {
+function requestDetails(template, values, hide) {
   const text = template.replace(/^(?:[ \t]*(?:#.*|\/\/.*)?\r?\n)*/, '');
   const variable = /\{\{\s*([\w.$-]+)\s*\}\}/g;
-  const mapped = new Map();
   const hidden = new Set();
   if (hide) {
     // 即使变量取名为 value，也不能展示 Authorization 等敏感字段的映射。
@@ -81,16 +80,10 @@ function requestDetails(template, values, hide, t) {
     });
   }
   const resolved = text.replace(variable, (raw, key) => {
-    if (!Object.hasOwn(values, key)) {
-      mapped.set(key, t('Missing variable: {0}', key));
-      return raw;
-    }
-    const value = hidden.has(key) ? mask : String(values[key]);
-    mapped.set(key, hide ? maskText(value) : value);
-    return value;
+    if (!Object.hasOwn(values, key)) return raw;
+    return hidden.has(key) ? mask : String(values[key]);
   });
-  const mappings = [...mapped].map(([key, value]) => '{{' + key + '}} → ' + (value || '""')).join('\n');
-  return { mappings, resolved: hide ? maskText(resolved) : resolved };
+  return { resolved: hide ? maskText(resolved) : resolved };
 }
 
 module.exports = { maskText, maskHeaders, curl, maskingEnabled, requestDetails };

@@ -97,6 +97,62 @@ body .mhr-actions .mhr-env {
   transform: translateY(-2px) rotate(45deg);
 }
 body .mhr-actions :is(a,button):focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 1px }
+body .mhr-actions .mhr-vars { font-family:var(--vscode-editor-font-family,monospace); padding-inline:6px }
+.mhr-actions[hidden], .mhr-inline:not([hidden]):has(textarea) + pre { display:none }
+.mhr-inline { margin:0 0 16px }
+.mhr-inline textarea {
+  display:block; width:100%; padding:12px 16px; box-sizing:border-box; resize:vertical;
+  border:1px solid var(--vscode-panel-border); border-radius:0 0 7px 7px;
+  color:var(--vscode-editor-foreground); background:var(--vscode-editor-background);
+  font:var(--vscode-editor-font-size,14px)/1.55 var(--vscode-editor-font-family,monospace);
+  user-select:text; tab-size:2;
+}
+.mhr-inline textarea:focus { outline:1px solid var(--vscode-focusBorder); outline-offset:-1px }
+.mhr-inline button:disabled { opacity:.55; cursor:default }
+.mhr-hints:not([hidden]) {
+  display:flex; gap:6px; padding:6px 10px; overflow:auto; flex-shrink:0;
+  border-inline:1px solid var(--vscode-panel-border); background:var(--vscode-textCodeBlock-background);
+}
+.mhr-hints button {
+  white-space:nowrap; color:var(--vscode-textLink-foreground); background:var(--vscode-editor-background);
+  border:1px solid var(--vscode-panel-border); padding:3px 7px; border-radius:4px; cursor:pointer;
+  font:12px var(--vscode-editor-font-family,monospace);
+}
+.mhr-hints button:hover { border-color:var(--vscode-focusBorder) }
+.mhr-hints .mhr-choice {
+  max-width:260px; overflow:hidden; text-overflow:ellipsis; flex:none;
+  background:var(--vscode-badge-background); color:var(--vscode-badge-foreground);
+}
+body .mhr-actions .mhr-preset-add { padding:3px 7px; font-size:16px }
+.mhr-presets {
+  position:fixed; inset:auto; margin:0; padding:9px; box-sizing:border-box;
+  width:min(360px,calc(100vw - 8px)); max-height:min(310px,calc(100vh - 8px));
+  color:var(--vscode-editorWidget-foreground,var(--vscode-foreground));
+  background:var(--vscode-editorWidget-background,var(--vscode-editor-background));
+  border:1px solid var(--vscode-editorWidget-border,var(--vscode-panel-border));
+  border-radius:6px; box-shadow:0 4px 20px var(--vscode-widget-shadow,#0004);
+  font:13px/1.45 var(--vscode-font-family,system-ui);
+}
+.mhr-presets:popover-open { display:flex; flex-direction:column; gap:7px }
+.mhr-presets strong { font:600 13px var(--vscode-editor-font-family,monospace); overflow-wrap:anywhere }
+.mhr-presets input {
+  font:inherit; color:var(--vscode-input-foreground); background:var(--vscode-input-background);
+  border:1px solid var(--vscode-input-border,transparent); padding:5px 7px; min-width:0;
+}
+.mhr-presets button {
+  border:0; border-radius:3px; cursor:pointer; font:inherit; padding:5px 7px;
+  background:transparent; color:inherit; text-align:left; overflow-wrap:anywhere;
+}
+.mhr-presets button:hover { background:var(--vscode-list-hoverBackground) }
+.mhr-presets :is(input,button):focus-visible { outline:1px solid var(--vscode-focusBorder); outline-offset:-1px }
+.mhr-options { overflow-y:auto; min-height:0 }
+.mhr-options > button { width:100% }
+.mhr-options > div,.mhr-footer:not([hidden]) { display:flex; align-items:center; gap:3px }
+.mhr-options button:first-child,.mhr-footer span { flex:1; min-width:0 }
+.mhr-options small { color:var(--vscode-descriptionForeground) }
+.mhr-footer { border-top:1px solid var(--vscode-panel-border); padding-top:6px }
+.mhr-footer span { color:var(--vscode-errorForeground); font-size:12px }
+.mhr-footer button:last-child { background:var(--vscode-button-background); color:var(--vscode-button-foreground) }
 @media (max-width: 430px) {
   .mhr-actions { padding: 6px; gap: 4px }
   body .mhr-actions :is(a,button) { padding-inline: 7px }

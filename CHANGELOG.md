@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.2
+
+- Choose parameter presets from environment files and Markdown tables, or manage temporary values while editing a draft.
+
+- Switch between a request and its draft inside the existing preview without reloading the Markdown document.
+
+- Edit resolved requests inline in Markdown preview, override variables in memory and use nearby API tables for parameter hints.
+- Reserve response layout while loading and display response field descriptions.
+
 ## 0.3.1
 
 - Send immediately by default. Localize confirmation options, navigation hints, clipboard feedback and common connection errors.

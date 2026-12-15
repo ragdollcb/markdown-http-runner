@@ -49,5 +49,17 @@
   "Cannot resolve the host name.": "A gépnév nem oldható fel.",
   "Connection refused. Check the address and port.": "Kapcsolat elutasítva. Ellenőrizze a címet és a portot.",
   "Request timed out.": "A kérés időtúllépés miatt megszakadt.",
-  "Press Enter to send": "Küldés az Enter billentyűvel"
+  "Press Enter to send": "Küldés az Enter billentyűvel",
+  "Temporary variables": "Ideiglenes változók",
+  "Exit": "Kilépés",
+  "Response fields": "Válaszmezők",
+  "Parameter presets": "Paraméterértékek",
+  "Search or enter a value": "Keresés vagy érték megadása",
+  "Add preset": "Érték hozzáadása",
+  "Delete preset": "Érték törlése",
+  "Apply": "Alkalmaz",
+  "Save": "Mentés",
+  "Temporary": "Ideiglenes",
+  "Check the value type.": "Ellenőrizze az érték típusát.",
+  "No parameters found.": "Nem találhatók paraméterek."
 }
