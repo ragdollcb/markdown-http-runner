@@ -11,6 +11,7 @@
 !LICENSE
 !l10n/*.json
 !assets/icon.png
+!assets/demo.gif
 !assets/preview.png
 !assets/editor.png
 !assets/response.png

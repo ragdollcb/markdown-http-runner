@@ -1,62 +1,98 @@
 # Markdown HTTP Runner
 
-Run HTTP requests from VS Code’s built-in Markdown (.md) preview. Test a REST API during a demo, change a parameter and send again without editing your docs.
+[![Marketplace version](https://vsmarketplacebadges.dev/version/monstercat.markdown-http-runner.svg)](https://marketplace.visualstudio.com/items?itemName=monstercat.markdown-http-runner)
+[![Marketplace installs](https://vsmarketplacebadges.dev/installs/monstercat.markdown-http-runner.svg)](https://marketplace.visualstudio.com/items?itemName=monstercat.markdown-http-runner)
+[![Marketplace rating](https://vsmarketplacebadges.dev/rating/monstercat.markdown-http-runner.svg)](https://marketplace.visualstudio.com/items?itemName=monstercat.markdown-http-runner&ssr=false#review-details)
+[![GitHub stars](https://img.shields.io/github/stars/ragdollcb/markdown-http-runner?style=flat)](https://github.com/ragdollcb/markdown-http-runner/stargazers)
+[![Release workflow](https://img.shields.io/github/actions/workflow/status/ragdollcb/markdown-http-runner/publish.yml?label=release)](https://github.com/ragdollcb/markdown-http-runner/actions/workflows/publish.yml)
 
-[简体中文](https://github.com/ragdollcb/markdown-http-runner/blob/main/README.zh-CN.md) · [Report an issue](https://github.com/ragdollcb/markdown-http-runner/issues)
+**Run HTTP requests right from your Markdown preview in VS Code.** Change a parameter during a demo, send again and keep the example in your docs intact.
 
-![Markdown preview above the HTTP Requests panel with a modified JSON query](assets/editor.png)
+[Install from Marketplace](https://marketplace.visualstudio.com/items?itemName=monstercat.markdown-http-runner) · [简体中文](https://github.com/ragdollcb/markdown-http-runner/blob/main/README.zh-CN.md) · [Report an issue](https://github.com/ragdollcb/markdown-http-runner/issues)
 
-- **Send Request** above a code block runs the original example.
-- **Edit** opens the HTTP Requests panel. Change the method, URL, headers or body. Press Ctrl+Enter (Cmd+Enter on macOS) or click **Send Request** in the panel to run the draft. **Reset** restores the example.
-- **Environment** opens the [httpYac](https://marketplace.visualstudio.com/items?itemName=anweber.vscode-httpyac) picker for this document. The toolbar shows selected names.
+![VS Code sends a Paris search from Markdown, edits the draft to Tokyo, then shows Tokyo results while the document still says Paris](assets/demo.gif)
 
-Each block has its own in-memory draft. Closing the document, moving the block to another line or changing the original block clears its draft. Requests use httpYac’s variables, scripts and response viewer.
+| In the preview | What happens |
+| --- | --- |
+| **Send Request** | Runs the original example. [httpYac](https://marketplace.visualstudio.com/items?itemName=anweber.vscode-httpyac) displays the response in your configured view. |
+| **Edit** | Opens a draft in the bottom panel. Change the method, URL, headers or body and press `Ctrl+Enter` (`Cmd+Enter` on macOS). **Reset** restores the original. |
+| **Environment** | Selects an httpYac environment for this document. The toolbar shows the selected names. |
 
-## Install
+## Try the city search
+
+Install in VS Code 1.90 or later with [httpYac](https://marketplace.visualstudio.com/items?itemName=anweber.vscode-httpyac) enabled. You can also install from the command line.
 
 ```sh
 code --install-extension monstercat.markdown-http-runner
 ```
 
-The extension follows VS Code’s display language. English, Simplified and Traditional Chinese, Japanese, Korean, German, French, Spanish, Italian, Brazilian Portuguese, Russian, Turkish, Polish, Czech and Hungarian are supported. The httpYac picker uses its own labels.
+**1. Start a local API.** Use your own endpoint or run the small Node.js server below.
 
-## Try it
+<details>
+<summary>Run the demo server on port 8000</summary>
 
-1. Install the extension and its httpYac dependency in VS Code 1.90 or later. Open a local Markdown file in a trusted workspace.
-2. Put the following block in your document. Replace the URL with your own health endpoint.
+Save as `cities.cjs`, run `node cities.cjs` in a terminal and leave it running. Stop it with `Ctrl+C`.
 
-```http
-GET http://127.0.0.1:8000/health
-Accept: application/json
+```js
+const http = require('node:http')
+const places = {
+  Paris: ['Louvre', 'Eiffel Tower'],
+  Tokyo: ['Tokyo Tower', 'Ueno Park']
+}
+
+http.createServer(async (req, res) => {
+  let body = ''
+  for await (const chunk of req.setEncoding('utf8')) body += chunk
+  res.setHeader('Content-Type', 'application/json')
+  try {
+    const { city } = JSON.parse(body)
+    res.end(JSON.stringify({ city, results: places[city] ?? [] }, null, 2))
+  } catch {
+    res.writeHead(400)
+    res.end('{"error":"Expected a JSON body"}')
+  }
+}).listen(8000, '127.0.0.1')
 ```
 
-3. Open **Markdown: Open Preview** with `Ctrl+Shift+V` on Windows and Linux or `Cmd+Shift+V` on macOS.
-4. Click **Send Request** above the block. If VS Code prompts you to open an extension link, check that the target is `monstercat.markdown-http-runner`.
+</details>
 
-The response appears in your configured httpYac view. The source editor can stay closed. This extension targets the built-in preview. Markdown Editor and separate third-party preview engines use different renderers.
+**2. Paste this entire block into a local Markdown file** in a trusted workspace, including the backticks.
 
-![Send a GET from the Markdown preview and see the JSON response in httpYac](assets/response.png)
+````markdown
+```http
+POST http://127.0.0.1:8000/search
+Content-Type: application/json
 
-## Reuse an environment
+{"city": "Paris"}
+```
+````
 
-For `GET {{base_url}}/health`, put this in a local `http-client.private.env.json` next to the Markdown file. Click **Environment** in the preview and choose `local`.
+**3. Open the built-in Markdown preview** with `Ctrl+Shift+V` (`Cmd+Shift+V` on macOS). Click **Send Request** and confirm the POST. If VS Code asks to open an extension link, check that it targets `monstercat.markdown-http-runner`.
+
+**4. Click Edit**, replace `Paris` with `Tokyo` and send from the panel. The response now lists Tokyo Tower and Ueno Park. The preview still says Paris.
+
+## Switch environments
+
+Replace the URL with `{{base_url}}/search`. Add a local `http-client.private.env.json` next to the Markdown file and keep it out of version control.
 
 ```json
 { "local": { "base_url": "http://127.0.0.1:8000" } }
 ```
 
-Keep private environment files out of version control. See [httpYac environments](https://httpyac.github.io/guide/environments.html).
+Click **Environment** and select `local`. Your existing [httpYac environments](https://httpyac.github.io/guide/environments.html), variables and scripts work here too.
 
-## Sending rules
+## Good to know
 
-- Use one enabled HTTP request per top-level block. Start at column one with exactly three backticks and the language `http` or `rest`. Close with three backticks.
-- Requests run only on click. Review scripts and the selected environment before sending. Even a GET can run scripts.
-- The user setting `markdownHttpRunner.confirmRequests` accepts `nonReadOnly` (default, confirms every method except GET, HEAD and OPTIONS), `always` or `never`.
-- Repeated clicks on a pending request are ignored. Changed blocks require a fresh preview. Run **Markdown: Refresh Preview** if a link has expired.
-- The extension delegates to httpYac's document store and send command. Tested with httpYac 6.16.7 on Windows. Internal API changes may require an update.
+- Use one enabled request per top-level `http` or `rest` block. Start and end with exactly three backticks at column one. The buttons appear in VS Code’s built-in preview only.
+- Drafts live in memory per block. Closing the document, changing the source block or moving it to another line clears the draft. If a link expires, run **Markdown: Refresh Preview**.
+- The user setting `markdownHttpRunner.confirmRequests` defaults to `nonReadOnly`, which prompts for all methods except GET, HEAD and OPTIONS. Choose `always` or `never` to change this. Even GET requests can run scripts.
+- The UI follows VS Code’s display language across 15 locales. The httpYac picker uses its own translations.
 
-## Development
+<details>
+<summary>Development and compatibility</summary>
 
-Use Node.js 24 and npm. Run `npm ci`, `npm test` and `npm run package` to build the VSIX. Run **Extensions: Install from VSIX** to test it. Disable the old local prototype if it also adds a send button.
+Use Node.js 24 and npm. Run `npm ci`, `npm test` and `npm run package`. Install the VSIX with **Extensions: Install from VSIX**. The extension uses httpYac’s internal document and response APIs, tested with httpYac 6.16.7 on Windows.
 
-[MIT](https://github.com/ragdollcb/markdown-http-runner/blob/main/LICENSE) · Copyright 2026 ragdollcb
+</details>
+
+[MIT license](https://github.com/ragdollcb/markdown-http-runner/blob/main/LICENSE) · [Releases](https://github.com/ragdollcb/markdown-http-runner/releases) · [Source code](https://github.com/ragdollcb/markdown-http-runner)

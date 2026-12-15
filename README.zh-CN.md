@@ -1,60 +1,98 @@
 # Markdown HTTP Runner
 
-直接在 VS Code 内置 Markdown（.md）预览中测试 REST API。演示时可以改参数、切环境、重复发送，保留文档原文。
+[![Marketplace version](https://vsmarketplacebadges.dev/version/monstercat.markdown-http-runner.svg)](https://marketplace.visualstudio.com/items?itemName=monstercat.markdown-http-runner)
+[![Marketplace installs](https://vsmarketplacebadges.dev/installs/monstercat.markdown-http-runner.svg)](https://marketplace.visualstudio.com/items?itemName=monstercat.markdown-http-runner)
+[![Marketplace rating](https://vsmarketplacebadges.dev/rating/monstercat.markdown-http-runner.svg)](https://marketplace.visualstudio.com/items?itemName=monstercat.markdown-http-runner&ssr=false#review-details)
+[![GitHub stars](https://img.shields.io/github/stars/ragdollcb/markdown-http-runner?style=flat)](https://github.com/ragdollcb/markdown-http-runner/stargazers)
+[![Release workflow](https://img.shields.io/github/actions/workflow/status/ragdollcb/markdown-http-runner/publish.yml?label=release)](https://github.com/ragdollcb/markdown-http-runner/actions/workflows/publish.yml)
 
-![上方预览显示原文，下方 HTTP 请求面板临时修改了 JSON 查询内容](assets/editor.png)
+**在 VS Code 的 Markdown 预览里直接调接口。** 演示时临时改个参数，再发一次请求，文档里的示例照旧。
 
-- 代码块上方的 **发送请求** 始终发送原文。
-- 点击 **编辑** 打开底部面板，修改请求方法、URL、请求头或正文。按 `Ctrl+Enter`（macOS 为 `Cmd+Enter`）或点击面板里的 **发送请求** 发送草稿。点击 **还原** 恢复原文。
-- 点击 **环境** 选择当前文档的 [httpYac](https://marketplace.visualstudio.com/items?itemName=anweber.vscode-httpyac) 环境，工具栏显示已选环境名。
+[安装扩展](https://marketplace.visualstudio.com/items?itemName=monstercat.markdown-http-runner) · [English](https://github.com/ragdollcb/markdown-http-runner/blob/main/README.md) · [反馈问题](https://github.com/ragdollcb/markdown-http-runner/issues)
 
-每个代码块单独保留内存草稿。关闭文档、移动代码块所在行或修改原代码块会清除对应草稿。变量、脚本和响应展示沿用 httpYac 配置。
+![从 Markdown 发送巴黎查询，在底部把草稿改为东京后重发，右侧返回东京景点，左侧原文仍是巴黎](assets/demo.gif)
 
-## 安装
+| 预览中的按钮 | 用法 |
+| --- | --- |
+| **发送请求** | 发送文档里的原始示例，在 [httpYac](https://marketplace.visualstudio.com/items?itemName=anweber.vscode-httpyac) 配置的视图中查看响应。 |
+| **编辑** | 在底部面板修改方法、URL、请求头或正文。按 `Ctrl+Enter`（macOS 为 `Cmd+Enter`）发送草稿，点 **还原** 恢复原文。 |
+| **环境** | 为这份文档选择 httpYac 环境。选中的环境名会显示在工具栏上。 |
+
+## 从巴黎切换到东京
+
+使用 VS Code 1.90 或更高版本，安装本扩展并启用 [httpYac](https://marketplace.visualstudio.com/items?itemName=anweber.vscode-httpyac)。也可以用命令行安装。
 
 ```sh
 code --install-extension monstercat.markdown-http-runner
 ```
 
-界面跟随 VS Code 显示语言，支持英语、简体中文、繁体中文、日语、韩语、德语、法语、西班牙语、意大利语、巴西葡萄牙语、俄语、土耳其语、波兰语、捷克语和匈牙利语。httpYac 自带的选择窗口使用其自身文案。
+**1. 启动本地接口。** 可以换成自己的服务，也可以用下面的 Node.js 示例复现动图。
 
-![在 Markdown 预览中发送 GET 请求，右侧显示 httpYac 返回的 JSON](assets/response.png)
+<details>
+<summary>展开示例，在本机 8000 端口启动服务</summary>
 
-## 快速开始
+保存为 `cities.cjs`，在终端执行 `node cities.cjs`，保持终端运行。演示结束后按 `Ctrl+C` 停止。
 
-1. 使用 VS Code 1.90 或更高版本，安装本扩展及依赖 httpYac。若已安装旧版本地原型，请先禁用旧版，避免显示两组按钮。
-2. 在受信任的工作区打开本地 Markdown 文件，写入下面的代码块。地址请换成自己的服务地址。
+```js
+const http = require('node:http')
+const places = {
+  Paris: ['Louvre', 'Eiffel Tower'],
+  Tokyo: ['Tokyo Tower', 'Ueno Park']
+}
 
-```http
-GET http://127.0.0.1:8000/health
-Accept: application/json
+http.createServer(async (req, res) => {
+  let body = ''
+  for await (const chunk of req.setEncoding('utf8')) body += chunk
+  res.setHeader('Content-Type', 'application/json')
+  try {
+    const { city } = JSON.parse(body)
+    res.end(JSON.stringify({ city, results: places[city] ?? [] }, null, 2))
+  } catch {
+    res.writeHead(400)
+    res.end('{"error":"Expected a JSON body"}')
+  }
+}).listen(8000, '127.0.0.1')
 ```
 
-3. 按 `Ctrl+Shift+V` 打开预览，macOS 使用 `Cmd+Shift+V`。选择内置的 **Markdown Preview**。富文本 Markdown Editor 和第三方独立预览器不支持此按钮。
-4. 点击代码块上方的 **发送请求**。若 VS Code 询问是否打开扩展链接，请核对目标为 `monstercat.markdown-http-runner`。响应会在 httpYac 配置的视图里展示。
+</details>
 
-![左侧为 Markdown 源码，右侧预览为每个 HTTP 代码块显示独立的发送按钮](assets/preview.png)
+**2. 复制下面的完整代码块**，包括首尾的反引号，粘贴到受信任工作区中的本地 Markdown 文件里。
 
-## 环境变量
+````markdown
+```http
+POST http://127.0.0.1:8000/search
+Content-Type: application/json
 
-使用 `GET {{base_url}}/health` 时，可在同目录的 `http-client.private.env.json` 中配置本地环境。
+{"city": "Paris"}
+```
+````
+
+**3. 打开内置 Markdown 预览。** 按 `Ctrl+Shift+V`（macOS 为 `Cmd+Shift+V`），点击 **发送请求** 并确认发送 POST。若 VS Code 提示打开扩展链接，请核对目标为 `monstercat.markdown-http-runner`。
+
+**4. 点击编辑**，把 `Paris` 改成 `Tokyo`，在底部面板发送。右侧会返回东京塔和上野公园，左侧文档中仍是巴黎。
+
+## 切换环境
+
+把请求地址换成 `{{base_url}}/search`，在 Markdown 文件同目录下创建 `http-client.private.env.json`，并将私有环境文件排除在版本控制之外。
 
 ```json
 { "local": { "base_url": "http://127.0.0.1:8000" } }
 ```
 
-在预览中点击 **环境**，选择 `local`。私有环境文件应排除在版本控制之外。
+在预览中点击 **环境**，选择 `local`。已有的 [httpYac 环境](https://httpyac.github.io/guide/environments.html)、变量和脚本也能直接使用。
 
-## 发送规则
+## 使用说明
 
-- 使用顶格的三个反引号，语言标记为 `http` 或 `rest`，每块只放一条启用的请求。
-- 点击才会发送。发送前请检查目标环境和脚本，GET 也可能执行脚本。
-- 用户设置 `markdownHttpRunner.confirmRequests` 默认值为 `nonReadOnly`，除 GET、HEAD、OPTIONS 外均需确认。`always` 表示每次确认，`never` 表示关闭插件的发送确认。
-- 发送期间忽略同一按钮的重复点击。请求内容修改或链接过期时，执行 **Markdown: Refresh Preview**。
-- 扩展使用 httpYac 的文档解析接口和发送命令。已在 Windows 上配合 httpYac 6.16.7 测试。升级后若内部接口变化，可能需要适配。
+- 每个顶格的 `http` 或 `rest` 代码块只放一条启用的请求，首尾使用三个反引号。按钮仅在 VS Code 内置 Markdown 预览中显示。
+- 每个代码块的草稿独立保存在内存中。关闭文档、修改原代码块或移动其所在行会清除草稿。链接过期时执行 **Markdown: Refresh Preview**。
+- 用户设置 `markdownHttpRunner.confirmRequests` 默认为 `nonReadOnly`，除 GET、HEAD、OPTIONS 外均需确认。`always` 表示每次确认，`never` 表示关闭发送确认。GET 请求也可能执行脚本。
+- 扩展界面支持 15 种语言，自动跟随 VS Code 显示语言。httpYac 自带的选择窗口沿用其自身翻译。
 
-## 开发
+<details>
+<summary>开发与兼容性</summary>
 
-使用 Node.js 24 和 npm，依次执行 `npm ci`、`npm test`、`npm run package`。通过 **Extensions: Install from VSIX** 安装生成的扩展包。
+使用 Node.js 24 和 npm，依次运行 `npm ci`、`npm test`、`npm run package`。通过 **Extensions: Install from VSIX** 安装生成的扩展包。扩展使用 httpYac 内部文档和响应接口，已在 Windows 上配合 httpYac 6.16.7 测试。
 
-[MIT 许可证](LICENSE) · [提交反馈](https://github.com/ragdollcb/markdown-http-runner/issues)
+</details>
+
+[MIT 许可证](https://github.com/ragdollcb/markdown-http-runner/blob/main/LICENSE) · [版本记录](https://github.com/ragdollcb/markdown-http-runner/releases) · [源代码](https://github.com/ragdollcb/markdown-http-runner)
