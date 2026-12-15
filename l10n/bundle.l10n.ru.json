@@ -50,7 +50,6 @@
   "Connection refused. Check the address and port.": "В подключении отказано. Проверьте адрес и порт.",
   "Request timed out.": "Истекло время ожидания запроса.",
   "Press Enter to send": "Нажмите Enter для отправки",
-  "Temporary variables": "Временные переменные",
   "Exit": "Выйти",
   "Response fields": "Поля ответа",
   "Parameter presets": "Варианты параметров",
@@ -59,7 +58,9 @@
   "Delete preset": "Удалить вариант",
   "Apply": "Применить",
   "Save": "Сохранить",
-  "Temporary": "Временный",
   "Check the value type.": "Проверьте тип значения.",
-  "No parameters found.": "Параметры не найдены."
+  "No parameters found.": "Параметры не найдены.",
+  "Parameters": "Параметры",
+  "Request fields": "Поля запроса",
+  "Cannot save environment file: {0}": "Не удалось сохранить файл окружения: {0}"
 }

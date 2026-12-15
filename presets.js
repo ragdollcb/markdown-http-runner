@@ -105,13 +105,11 @@ function relevantPresets(config, snapshots, fields) {
   return selected;
 }
 
-if (typeof module !== 'undefined') module.exports = { requestParameters, presetLiteral, relevantPresets };
+if (typeof module !== 'undefined') module.exports = { requestParameters, presetLiteral, presetKeys, relevantPresets };
 
 // 两种编辑器共用同一个选择器。候选内容始终作为文本渲染。
-function attachPresets(field, hints, data, snapshot, change, notify) {
+function attachPresets(field, hints, data, snapshot, change) {
   const labels = data.presetLabels;
-  const temporary = data.temporary ??= Object.create(null);
-  const toolbar = hints.previousElementSibling;
   const make = (tag, text, cls) => {
     const node = document.createElement(tag);
     if (text != null) node.textContent = text;
@@ -126,9 +124,6 @@ function attachPresets(field, hints, data, snapshot, change, notify) {
     node.onclick = action;
     return node;
   }
-  const launcher = button('＋',labels.presets,() => open(launcher));
-  launcher.className = 'mhr-preset-add';
-  toolbar.append(launcher);
   const menu = make('div',null,'mhr-presets');
   menu.setAttribute('popover','auto');
   menu.setAttribute('role','dialog');
@@ -142,12 +137,11 @@ function attachPresets(field, hints, data, snapshot, change, notify) {
   const footer = make('div',null,'mhr-footer');
   const status = make('span');
   status.setAttribute('role','status');
-  const add = button(labels.add,labels.add,store);
   const apply = button(labels.apply,labels.apply,() => choose(input.value));
-  footer.append(status,add,apply);
+  footer.append(status,apply);
   menu.append(heading,input,list,footer);
   hints.after(menu);
-  let target, editing, params, timer;
+  let target, timer;
   const aliases = new Map();
   const hasChoices = Object.keys(data.presets).length > 0 || data.fields.some(f => f.choices?.length);
   if (hasChoices) {
@@ -169,13 +163,13 @@ function attachPresets(field, hints, data, snapshot, change, notify) {
     for (const old of hints.querySelectorAll('.mhr-choice')) old.remove();
     const buttons = [...hints.querySelectorAll('button[data-key]')];
     for (const b of buttons) b.hidden = false;
-    if (!hasChoices && !Object.keys(temporary).length) {
+    if (!hasChoices) {
       hints.hidden = !buttons.length;
       return;
     }
-    params = requestParameters(snapshot());
+    const params = requestParameters(snapshot());
     for (const p of params) {
-      if (!temporary[p.id]?.length && !options(p).length) continue;
+      if (!options(p).length) continue;
       const doc = data.fields.find(f => f.key === p.key);
       const hint = buttons.find(b => b.dataset.key === p.key);
       if (hint) hint.hidden = true;
@@ -183,6 +177,7 @@ function attachPresets(field, hints, data, snapshot, change, notify) {
       const title = [p.kind + '.' + p.key,p.value,doc?.type,doc?.description].filter(Boolean).join(' · ');
       const chip = button(label,title,() => open(chip,p));
       chip.className = 'mhr-choice';
+      if (doc?.description) chip.append(make('span',doc.description,'mhr-note'));
       hints.append(chip);
     }
     hints.hidden = !hints.childElementCount;
@@ -201,71 +196,24 @@ function attachPresets(field, hints, data, snapshot, change, notify) {
     refresh();
     field.focus({preventScroll:true});
   }
-  function store() {
-    if (!valid(input.value)) return;
-    const values = temporary[target.id] || [];
-    if (editing != null) values.splice(editing,1);
-    if (!options(target).includes(input.value) && !values.includes(input.value)) values.push(input.value);
-    temporary[target.id] = values;
-    notify();
-    refresh();
-    show(target);
-  }
   function draw() {
     const filter = input.value.toLowerCase();
-    const matches = text => !filter || text.toLowerCase().includes(filter);
     list.replaceChildren();
-    if (!target) {
-      for (const p of params) {
-        const name = p.kind + '.' + p.key;
-        if (matches(name)) list.append(button(name,name,() => show(p)));
-      }
-      if (!params.length) list.append(make('span',labels.empty));
-      return;
+    for (const value of options(target)) {
+      if (!value.toLowerCase().includes(filter)) continue;
+      const label = (value === target.value ? '✓ ' : '') + (value || '""');
+      list.append(button(label,value,() => choose(value)));
     }
-    function row(value,index) {
-      if (!matches(value)) return;
-      const line = make('div');
-      const pick = button((value === target.value ? '✓ ' : '') + (value || '""'),value,() => choose(value));
-      line.append(pick);
-      if (index != null) {
-        line.append(make('small',labels.temporary), button('✎',labels.edit,() => {
-          editing = index;
-          input.value = value;
-          add.textContent = add.title = labels.save;
-          add.setAttribute('aria-label',labels.save);
-          input.select();
-        }), button('×',labels.remove,() => {
-          temporary[target.id].splice(index,1);
-          if (!temporary[target.id].length) delete temporary[target.id];
-          notify();
-          refresh();
-          show(target);
-        }));
-      }
-      list.append(line);
-    }
-    for (const value of options(target)) row(value);
-    (temporary[target.id] || []).forEach(row);
-  }
-  function show(param) {
-    target = param;
-    editing = undefined;
-    input.value = '';
-    heading.textContent = param ? param.key + ' · ' + param.type : labels.presets;
-    status.textContent = '';
-    add.textContent = add.title = labels.add;
-    add.setAttribute('aria-label',labels.add);
-    footer.hidden = !param;
-    draw();
-    input.focus();
   }
   function open(anchor,param) {
     const rect = anchor.getBoundingClientRect();
-    params = requestParameters(snapshot());
-    if (param) param = params.find(p => p.id === param.id);
+    target = requestParameters(snapshot()).find(p => p.id === param.id);
+    if (!target) return;
+    input.value = status.textContent = '';
+    heading.textContent = target.key + ' · ' + target.type;
+    draw();
     menu.showPopover();
-    show(param);
+    input.focus();
     menu.style.left = Math.max(4,Math.min(rect.left,innerWidth - menu.offsetWidth - 4)) + 'px';
     menu.style.top = Math.max(4, Math.min(rect.bottom + 4,innerHeight - Math.min(innerHeight-8,310))) + 'px';
   }
@@ -273,9 +221,7 @@ function attachPresets(field, hints, data, snapshot, change, notify) {
   input.onkeydown = event => {
     if (event.isComposing || event.key !== 'Enter') return;
     event.preventDefault();
-    if (!target) list.querySelector('button')?.click();
-    else if (editing != null) store();
-    else choose(input.value);
+    choose(input.value);
   };
   refresh();
   return {
@@ -284,6 +230,6 @@ function attachPresets(field, hints, data, snapshot, change, notify) {
       clearTimeout(timer);
       timer = setTimeout(refresh,120);
     },
-    dispose() { clearTimeout(timer); launcher.remove(); menu.remove(); }
+    dispose() { clearTimeout(timer); menu.remove(); }
   };
 }

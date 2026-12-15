@@ -50,7 +50,6 @@
   "Connection refused. Check the address and port.": "Odmowa połączenia. Sprawdź adres i port.",
   "Request timed out.": "Przekroczono limit czasu żądania.",
   "Press Enter to send": "Naciśnij Enter, aby wysłać",
-  "Temporary variables": "Zmienne tymczasowe",
   "Exit": "Wyjdź",
   "Response fields": "Pola odpowiedzi",
   "Parameter presets": "Propozycje wartości",
@@ -59,7 +58,9 @@
   "Delete preset": "Usuń wartość",
   "Apply": "Zastosuj",
   "Save": "Zapisz",
-  "Temporary": "Tymczasowe",
   "Check the value type.": "Sprawdź typ wartości.",
-  "No parameters found.": "Nie znaleziono parametrów."
+  "No parameters found.": "Nie znaleziono parametrów.",
+  "Parameters": "Parametry",
+  "Request fields": "Pola żądania",
+  "Cannot save environment file: {0}": "Nie można zapisać pliku środowiska: {0}"
 }

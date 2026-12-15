@@ -4,14 +4,14 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync(require.resolve('../extension'), 'utf8');
 
-function fixture(method = 'GET', policy) {
+function fixture(method = 'GET', policy, directory) {
   let editor, message, change, close, lenses;
   const commands = new Map();
   const updates = [];
   const calls = [];
   const warnings = [];
   const errors = [];
-  const uri = { scheme: 'file', fsPath: require('node:path').resolve('test/demo.md'), toString: () => 'file:///demo.md' };
+  const uri = { scheme: 'file', fsPath: require('node:path').resolve(directory || 'test','demo.md'), toString: () => 'file:///demo.md' };
   const document = {
     uri, version: 1, lineCount: 3,
     getText: () => '```http\r\n' + method + ' http://localhost/example\r\n```'
@@ -50,7 +50,7 @@ function fixture(method = 'GET', policy) {
     './privacy': require('../privacy'),
     './fields': require('../fields'),
     './presets': require('../presets'),
-    './environments': { environmentStore: t => ({ ...require('../environments').environmentStore(t), preview: () => envs, read: async () => envs }) }
+    './environments': { environmentStore: t => directory ? require('../environments').environmentStore(t) : ({ ...require('../environments').environmentStore(t), preview: () => envs, read: async () => envs }) }
   };
   vm.runInNewContext(source, { Buffer, module: mod, require: name => modules[name] || require(name) });
   const provider = mod.exports.activate({ subscriptions: [], asAbsolutePath: name => require.resolve('../' + name),
@@ -117,9 +117,36 @@ test('only interactive previews receive the variables referenced by the current 
   assert.doesNotMatch(raw,/private/);
 });
 
+test('defaults to the first named environment and respects explicit choices until close', async () => {
+  const f = fixture();
+  f.envs.set('$shared', {base_url:'https://shared.test'});
+  f.envs.set('z-dev', {base_url:'https://first.test'});
+  f.envs.set('a-prod', {base_url:'https://second.test'});
+  const content = 'GET {{base_url}}/items\n';
+  f.document.getText = () => '```http\n' + content + '```';
+  const render = () => f.render({content}, {asWebviewUri() {}});
+  const html = render();
+  const path = new URL(html.match(/href="([^"]+)"/)[1]).pathname;
+  assert.match(html, /Environment · z-dev/);
+  await f.action(path);
+  assert.equal(f.calls.at(-1)[1].url.hostname, 'first.test');
+  f.api.window.showQuickPick = async items => items.filter(item => item.label === 'a-prod');
+  await f.action(path + '/environment');
+  assert.match(render(), /Environment · a-prod/);
+  await f.action(path);
+  assert.equal(f.calls.at(-1)[1].url.hostname, 'second.test');
+  f.api.window.showQuickPick = async () => [];
+  await f.action(path + '/environment');
+  assert.doesNotMatch(render(), /Environment ·/);
+  await f.action(path);
+  assert.equal(f.calls.at(-1)[1].url.hostname, 'shared.test');
+  f.close();
+  assert.match(render(), /Environment · z-dev/);
+});
+
 test('source actions and preview use the same draft and invalidate old actions together', async () => {
   const f = fixture();
-  const actions = f.lenses.provideCodeLenses(f.document).map(lens => lens.command);
+  const actions = (await f.lenses.provideCodeLenses(f.document)).map(lens => lens.command);
   assert.deepEqual(actions.map(a => a.title), ['▶ Send Request', '✎ Edit', '◎ Environment']);
   const [send, edit] = actions;
   assert.equal('/' + send.arguments[0], f.link.path);
@@ -135,7 +162,7 @@ test('source actions and preview use the same draft and invalidate old actions t
   assert.equal(f.warnings.length, 1);
 });
 
-test('does not offer actions inside examples, comments, empty or unfinished fences', () => {
+test('does not offer actions inside examples, comments, empty or unfinished fences', async () => {
   const f = fixture();
   const example = f.document.getText();
   f.document.getText = () => [
@@ -143,11 +170,11 @@ test('does not offer actions inside examples, comments, empty or unfinished fenc
     '<!--', example, '-->', '```http', '', '```', '   ```http', 'GET /', '```',
     '```REST', 'GET http://localhost/test', '```', '```http', 'GET /'
   ].join('\r\n');
-  const lenses = f.lenses.provideCodeLenses(f.document);
+  const lenses = await f.lenses.provideCodeLenses(f.document);
   assert.equal(lenses.length, 3);
   assert.equal(lenses[0].range.line, 21);
   f.api.workspace.isTrusted = false;
-  assert.equal(f.lenses.provideCodeLenses(f.document).length, 0);
+  assert.equal((await f.lenses.provideCodeLenses(f.document)).length, 0);
 });
 
 test('rich editor picker targets the active custom tab and sends only the selected request', async () => {
@@ -167,6 +194,7 @@ test('rich editor picker targets the active custom tab and sends only the select
   };
   f.api.window.createQuickPick = () => picker;
   const list = f.commands.get('markdownHttpRunner.requests');
+  f.envs.set('local', {});
   await list();
   assert.equal(picker.items.length, 2);
   assert.equal(picker.items[1].description, '#5');
@@ -178,7 +206,7 @@ test('rich editor picker targets the active custom tab and sends only the select
   const item = picker.items[1];
   await picker.item({ item, button: item.buttons[1] });
   assert.equal(f.updates.findLast(m => m.type === 'load').text, 'GET http://localhost/second');
-  f.envs.set('local', {});
+  assert.match(picker.title, /Environment · local/);
   await picker.gear();
   assert.match(f.render(), /Environment · local/);
 });
@@ -259,22 +287,36 @@ test('toolbar uses the first request method and only shows environment variable 
   assert.equal(load.busy, false);
 });
 
-test('draft values are expanded in place and temporary edits stay out of environment files', async () => {
-  const f = fixture();
-  f.envs.set('$shared', { username: 'shared', unused: 'private' });
-  f.envs.set('dev', { username: 'local' });
+test('variable and preset changes persist in the selected environment without changing shared values', async t => {
+  const path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'mhr-'));
+  t.after(() => fs.rmSync(dir,{recursive:true,force:true}));
+  const file = path.join(dir,'http-client.env.json');
+  fs.writeFileSync(file, JSON.stringify({$shared:{username:'shared',unused:'private'},first:{username:'default'},dev:{username:'local'}}));
+  const f = fixture('GET', undefined, dir);
   await f.action(f.link.path + '/edit');
   const id = f.updates.findLast(m => m.type === 'load').id;
   const latest = () => f.updates.findLast(m => m.type === 'load');
   f.message({ id, type:'change', text:'GET https://example.test/{{username}}?page=7' });
   await f.action(f.link.path + '/edit');
-  assert.equal(latest().text, 'GET https://example.test/shared?page=7');
+  assert.equal(latest().text, 'GET https://example.test/default?page=7');
   assert.doesNotMatch(JSON.stringify(latest()), /private/);
   f.api.window.showQuickPick = async items => items.find(item => item.name === 'username');
   f.api.window.showInputBox = async () => 'demo';
   await f.message({ id, type:'variables' });
   assert.equal(latest().text, 'GET https://example.test/demo?page=7');
-  assert.equal(f.envs.get('$shared').username, 'shared');
+  const saved = JSON.parse(fs.readFileSync(file,'utf8'));
+  assert.equal(saved.$shared.username, 'shared');
+  assert.equal(saved.first.username, 'demo');
+  f.api.window.showQuickPick = async items => items.find(item => item.name === 'query.page');
+  f.api.window.showInputBox = async () => '15';
+  await f.message({id,type:'variables'});
+  const store = require('../environments').environmentStore(s=>s);
+  const reopened = await store.read(f.document.uri);
+  assert.equal(reopened.get('first').username,'demo');
+  assert.deepEqual(reopened.get('first').$presets['query.page'], ['15']);
+  assert.equal(saved.first.$presets,undefined);
+  assert.deepEqual(f.warnings,[]);
   f.api.window.showQuickPick = async items => items.filter(item => item.label === 'dev');
   await f.message({ id, type:'environment' });
   assert.equal(latest().text, 'GET https://example.test/local?page=7');
@@ -451,4 +493,16 @@ test('all 15 locales have complete settings and matching message placeholders', 
       assert.deepEqual(placeholders(messages[key]), placeholders(key));
     }
   }
+});
+
+test('preview shows escaped input comments and keeps output descriptions separate', () => {
+  const f = fixture();
+  const content = 'GET http://localhost/example\n';
+  const lines = ['### 请求参数','| 参数 | 类型 | 注释 |','|---|---|---|','|page|int|<img>页码|',
+    '```http',content.trim(),'```','### 返回字段','|字段|注释|','|---|---|','|id|会话编号|'];
+  f.document.getText = () => lines.join('\n');
+  const html = f.render({content,map:[4,7]},{asWebviewUri(){}});
+  assert.match(html, /Request fields · 1/);
+  assert.match(html, /&lt;img&gt;页码/);
+  assert.doesNotMatch(html, /<img>|会话编号/);
 });

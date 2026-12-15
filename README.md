@@ -25,7 +25,7 @@ The list is also available in the other two editors, including when CodeLens is 
 | **Send Request** | Runs the original example. A reusable response panel shows status, elapsed time, decoded bytes, formatted JSON, headers and the request template. |
 | **Edit** | Edit resolved values directly in the preview code block. Use **Send draft** to test, **Exit** to keep the draft in memory and return to the example, or **Reset** to undo edits. Source and rich-text editors use the bottom panel with Ctrl+Enter or Cmd+Enter. |
 | **Environment** | Selects one or more environments for this document. The toolbar shows the selected names. |
-| **Presets ▾** | [Switch parameter values](#parameter-presets). Select a parameter marked ▾ or click **＋** to add a temporary value. |
+| **Presets ▾** | [Switch parameter values](#parameter-presets). Choose a value with ▾. Use **Parameters** to save variables and presets. |
 
 ## Try the city search
 
@@ -125,14 +125,13 @@ Use parameter names, variable names or nested paths. Qualify names with `query.p
 
 Private files override public lists with the same key. Selected environments override `$shared.$presets` in picker order. Markdown choices are appended and duplicates removed. Presets leave the initial environment values unchanged.
 
-### Manage temporary values
+### Save variables and presets
 
-1. Select **＋** and search for a parameter, or open its ▾ menu.
-2. Type a custom value. Choose **Apply** to change the draft or **Add preset** to keep it in the temporary list.
-3. Use the pencil and delete buttons beside temporary values. Choices from Markdown and environment files are read-only.
-4. Temporary lists belong to one request and survive **Exit**. Switching environments, changing the source block, closing the document or running **Clear temporary data** discards them.
+1. Click **Parameters** next to **Environment** in the preview or draft. Select a variable to change its default, or a list entry such as `query.page` to add, edit or delete presets.
+2. Check the target file and environment in the title. Enter saves the change. Existing keys update in their own JSON file, with the private file taking precedence. New keys go to `http-client.private.env.json` next to the active configuration or, if none exists, alongside the Markdown file. Keep private files out of version control.
+3. With multiple environments selected, changes go to the last one. With none selected they go to `$shared`. Changing an inherited list saves an override in the current environment. Lists use `$presets` and apply to matching fields across requests. Markdown choices stay read-only.
 
-The extension never collects presets from request history or rewrites Markdown or environment files. Enabling `markdownHttpRunner.maskSensitive` hides preset controls.
+Selecting a value with **▾** or choosing **Apply** only changes the draft. Saved settings survive **Clear temporary data**. Masking hides preset controls.
 
 ## Switch environments
 
@@ -142,17 +141,17 @@ Replace the URL with `{{base_url}}/search`. Add a local `http-client.private.env
 { "local": { "base_url": "http://127.0.0.1:8000" } }
 ```
 
-Click **Environment**, check `local` and press Enter. Clear all selections to use shared variables only.
+When you open a document, the first environment in file order is selected automatically, skipping `$shared`. Click **Environment** to switch or clear all selections to use shared variables only. Your choice lasts until you close the document or clear temporary data.
 
 The extension looks for the nearest directory containing `http-client.env.json` or `http-client.private.env.json`, starting beside the document and stopping at the workspace root. Private values override public ones within the same environment. Selected environments override `$shared` in picker order. Use `{{name}}` in URLs, headers and bodies. Closing the document clears its environment selection.
 
-Select **{…}** beside the environment to override a variable for this document. Switching environments, resetting variables, closing the document or clearing temporary data discards overrides. No environment files are written. Untouched placeholders follow environment changes. Edited values stay literal. Drafts retain placeholders when masking is enabled.
+Untouched placeholders follow environment changes. Edited values stay literal. Drafts retain placeholders when masking is enabled.
 
 ### Parameter hints
 
 In trusted workspaces the built-in preview prepares drafts so **Edit** and **Exit** switch only the current block. With masking off, referenced environment values are loaded into the preview ahead of time. Refresh the preview after editing environment files. The bottom panel remains available when preview scripts are unavailable or an environment file exceeds 256 KiB.
 
-Use nearby Markdown tables under Request parameters and Response fields headings. Common English and Chinese column names for field, type, required, description, example and location are recognized. Click a field to find it or insert a query parameter, header or top-level JSON property. Check example values before sending. Hover over a JSON key or open **Response fields** to inspect output descriptions. Custom tables and nested schemas may require manual editing.
+Use nearby Markdown tables under Request parameters and Response fields headings. Common English and Chinese column names for field, type, required, description, example and location are recognized. Click a field to find it or insert a query parameter, header or top-level JSON property. Check example values before sending. Expand **Request fields** above the color-coded HTTP block to see types and descriptions. Small JSON responses show descriptions inline without changing the copied JSON. Open **Response fields** for the complete list. When starting from one editor group, a new response pane uses about one third of the width. Custom tables and nested schemas may require manual editing.
 
 ### Data retention
 

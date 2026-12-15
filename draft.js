@@ -101,13 +101,18 @@ function bindDraft(field, hints, onChange) {
         const button = document.createElement('button');
         button.dataset.key = param.key;
         button.textContent = (param.required ? '* ' : '') + param.key + (param.type ? ' · ' + param.type : '');
+        if (param.description) {
+          const note = document.createElement('span');
+          note.className = 'mhr-note';
+          note.textContent = param.description;
+          button.append(note);
+        }
         button.title = [param.description,param.example].filter(Boolean).join('\n');
         button.onclick = () => insert(param);
         hints.append(button);
       }
       hints.hidden = !data.fields.length;
-      if (data.presets) presets = attachPresets(field, hints, data, snapshot, change,
-        () => onChange(template(),data.temporary));
+      if (data.presets) presets = attachPresets(field, hints, data, snapshot, change);
     }
   };
 }

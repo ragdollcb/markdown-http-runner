@@ -50,7 +50,6 @@
   "Connection refused. Check the address and port.": "Kapcsolat elutasítva. Ellenőrizze a címet és a portot.",
   "Request timed out.": "A kérés időtúllépés miatt megszakadt.",
   "Press Enter to send": "Küldés az Enter billentyűvel",
-  "Temporary variables": "Ideiglenes változók",
   "Exit": "Kilépés",
   "Response fields": "Válaszmezők",
   "Parameter presets": "Paraméterértékek",
@@ -59,7 +58,9 @@
   "Delete preset": "Érték törlése",
   "Apply": "Alkalmaz",
   "Save": "Mentés",
-  "Temporary": "Ideiglenes",
   "Check the value type.": "Ellenőrizze az érték típusát.",
-  "No parameters found.": "Nem találhatók paraméterek."
+  "No parameters found.": "Nem találhatók paraméterek.",
+  "Parameters": "Paraméterek",
+  "Request fields": "Kérés mezői",
+  "Cannot save environment file: {0}": "A környezeti fájl nem menthető: {0}"
 }

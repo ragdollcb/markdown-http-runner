@@ -115,13 +115,14 @@
     }
   },
   "scripts": {
-    "build": "esbuild extension.js --bundle --platform=node --target=node20.18 --external:vscode --outfile=dist/extension.js --minify --legal-comments=inline",
+    "build": "esbuild extension.js --bundle --alias:jsonc-parser=jsonc-parser/lib/esm/main.js --platform=node --target=node20.18 --external:vscode --outfile=dist/extension.js --minify --legal-comments=inline",
     "vscode:prepublish": "npm run build",
     "test": "node --test test/*.test.js",
     "stress": "node --expose-gc test/stress.js",
     "package": "vsce package --no-dependencies"
   },
   "dependencies": {
+    "jsonc-parser": "3.3.1",
     "undici": "7.30.5"
   },
   "devDependencies": {

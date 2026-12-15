@@ -50,7 +50,6 @@
   "Connection refused. Check the address and port.": "連線遭拒，請檢查位址和連接埠。",
   "Request timed out.": "請求逾時。",
   "Press Enter to send": "按 Enter 傳送",
-  "Temporary variables": "暫存變數",
   "Exit": "退出",
   "Response fields": "回應欄位",
   "Parameter presets": "參數預選值",
@@ -59,7 +58,9 @@
   "Delete preset": "刪除預選值",
   "Apply": "套用",
   "Save": "儲存",
-  "Temporary": "暫存",
   "Check the value type.": "請檢查值的類型。",
-  "No parameters found.": "找不到可設定的參數。"
+  "No parameters found.": "找不到可設定的參數。",
+  "Parameters": "參數",
+  "Request fields": "請求欄位",
+  "Cannot save environment file: {0}": "無法儲存環境檔案，請檢查檔案是否已變更或唯讀：{0}"
 }

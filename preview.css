@@ -97,7 +97,7 @@ body .mhr-actions .mhr-env {
   transform: translateY(-2px) rotate(45deg);
 }
 body .mhr-actions :is(a,button):focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 1px }
-body .mhr-actions .mhr-vars { font-family:var(--vscode-editor-font-family,monospace); padding-inline:6px }
+body .mhr-actions .mhr-vars { padding-inline:6px }
 .mhr-actions[hidden], .mhr-inline:not([hidden]):has(textarea) + pre { display:none }
 .mhr-inline { margin:0 0 16px }
 .mhr-inline textarea {
@@ -123,7 +123,27 @@ body .mhr-actions .mhr-vars { font-family:var(--vscode-editor-font-family,monosp
   max-width:260px; overflow:hidden; text-overflow:ellipsis; flex:none;
   background:var(--vscode-badge-background); color:var(--vscode-badge-foreground);
 }
-body .mhr-actions .mhr-preset-add { padding:3px 7px; font-size:16px }
+.mhr-note { margin-inline-start:9px; color:var(--vscode-descriptionForeground); font-family:var(--vscode-font-family) }
+.mhr-choice .mhr-note { color:inherit }
+.mhr-doc { flex:1 0 100%; min-width:0; font-size:.9em; border-top:1px solid var(--mhr-line); padding-top:5px }
+.mhr-doc summary { cursor:pointer; color:var(--vscode-descriptionForeground); user-select:none }
+.mhr-doc div { display:grid; grid-template-columns:minmax(6em,23%) minmax(4em,15%) 1fr; gap:8px; padding:3px 0; overflow-wrap:anywhere }
+.mhr-doc b { color:var(--vscode-textLink-foreground); font:inherit; font-family:var(--vscode-editor-font-family) }
+.mhr-doc em { color:var(--vscode-errorForeground) }
+.mhr-doc small { color:var(--vscode-descriptionForeground); font-size:.95em }
+.mhr-verb { color:var(--vscode-testing-iconPassed,#4caf75); font-weight:700 }
+.mhr-post,.mhr-patch { color:var(--vscode-editorWarning-foreground,#d29922) }
+.mhr-put { color:var(--vscode-textLink-foreground) }
+.mhr-delete { color:var(--vscode-errorForeground) }
+.mhr-path { color:var(--vscode-editor-foreground) }
+.mhr-name { color:var(--vscode-textLink-foreground) }
+.mhr-var { color:var(--vscode-debugTokenExpression-name,#bc90ed); font-weight:600 }
+.mhr-value { color:var(--vscode-debugTokenExpression-string,#ce9178) }
+.mhr-punct { color:var(--vscode-descriptionForeground) }
+body.vscode-light .mhr-get { color:#137443 }
+body.vscode-light :is(.mhr-post,.mhr-patch) { color:#945400 }
+body.vscode-light .mhr-var { color:#7937a6 }
+body.vscode-light .mhr-value { color:#984310 }
 .mhr-presets {
   position:fixed; inset:auto; margin:0; padding:9px; box-sizing:border-box;
   width:min(360px,calc(100vw - 8px)); max-height:min(310px,calc(100vh - 8px));
@@ -147,9 +167,8 @@ body .mhr-actions .mhr-preset-add { padding:3px 7px; font-size:16px }
 .mhr-presets :is(input,button):focus-visible { outline:1px solid var(--vscode-focusBorder); outline-offset:-1px }
 .mhr-options { overflow-y:auto; min-height:0 }
 .mhr-options > button { width:100% }
-.mhr-options > div,.mhr-footer:not([hidden]) { display:flex; align-items:center; gap:3px }
-.mhr-options button:first-child,.mhr-footer span { flex:1; min-width:0 }
-.mhr-options small { color:var(--vscode-descriptionForeground) }
+.mhr-footer { display:flex; align-items:center; gap:3px }
+.mhr-footer span { flex:1; min-width:0 }
 .mhr-footer { border-top:1px solid var(--vscode-panel-border); padding-top:6px }
 .mhr-footer span { color:var(--vscode-errorForeground); font-size:12px }
 .mhr-footer button:last-child { background:var(--vscode-button-background); color:var(--vscode-button-foreground) }

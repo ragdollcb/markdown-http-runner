@@ -14,7 +14,7 @@ function requestFields(lines, entry) {
     if (request.test(line) || /^\s*(?:---+|\x60{3})\s*$/.test(line)) break;
     start--;
     const heading = /^(#{1,6})\s+/.exec(line);
-    if (endpoint.test(line) || (heading && !direction(line))) {
+    if (endpoint.test(line) || (heading && !direction(line) && !/示例|example/i.test(line))) {
       level = heading?.[1].length || 0;
       break;
     }
@@ -23,7 +23,7 @@ function requestFields(lines, entry) {
     const line = lines[end + 1];
     const heading = /^(#{1,6})\s+/.exec(line);
     if (request.test(line) || endpoint.test(line) || /^\s*---+\s*$/.test(line) ||
-        (heading && (!direction(line) || level && heading[1].length < level))) break;
+        (heading && ((!direction(line) && !/示例|example/i.test(line)) || level && heading[1].length < level))) break;
     end++;
   }
   let section = '';
@@ -43,7 +43,7 @@ function requestFields(lines, entry) {
     const col = pattern => header.findIndex(v => pattern.test(v));
     const name = col(/^(?:(?:请求|响应|返回|输入|输出)?(?:参数|字段|属性)(?:名|名称)?|名称|入参|出参|入参名|出参名|参数名称|字段名|变量名|name|key|field|property|param(?:eter)?)(?:\s*name)?$/i);
     if (name < 0) continue;
-    const type = col(/类型|type/i), desc = col(/描述|说明|含义|备注|description|comment|meaning/i);
+    const type = col(/类型|type/i), desc = col(/描述|说明|含义|备注|注释|解释|description|comments?|meaning|notes?/i);
     const required = col(/必填|必需|必须|required|mandatory/i);
     const example = col(/示例|默认|example|default/i);
     const location = col(/位置|传参方式|^in$|location/i);

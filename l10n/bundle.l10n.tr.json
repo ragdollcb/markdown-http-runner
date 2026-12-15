@@ -50,7 +50,6 @@
   "Connection refused. Check the address and port.": "Bağlantı reddedildi. Adresi ve bağlantı noktasını kontrol edin.",
   "Request timed out.": "İstek zaman aşımına uğradı.",
   "Press Enter to send": "Göndermek için Enter tuşuna basın",
-  "Temporary variables": "Geçici değişkenler",
   "Exit": "Çık",
   "Response fields": "Yanıt alanları",
   "Parameter presets": "Parametre seçenekleri",
@@ -59,7 +58,9 @@
   "Delete preset": "Seçeneği sil",
   "Apply": "Uygula",
   "Save": "Kaydet",
-  "Temporary": "Geçici",
   "Check the value type.": "Değer türünü kontrol edin.",
-  "No parameters found.": "Parametre bulunamadı."
+  "No parameters found.": "Parametre bulunamadı.",
+  "Parameters": "Parametreler",
+  "Request fields": "İstek alanları",
+  "Cannot save environment file: {0}": "Ortam dosyası kaydedilemiyor: {0}"
 }

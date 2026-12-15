@@ -67,3 +67,34 @@ test('both READMEs contain a working table demo and a parseable environment exam
     assert.equal(Object.keys(relevantPresets(local.$presets,[expanded],[])).length,6);
   }
 });
+
+test('saving changes only the effective private key and rejects stale or unsaved edits', async t => {
+  const dir = fs.mkdtempSync(path.join(tmpdir(),'preset-save-'));
+  t.after(() => fs.rmSync(dir,{recursive:true,force:true}));
+  const store = environmentStore(s=>s);
+  const uri = {fsPath:path.join(dir,'demo.md')};
+  const pub = path.join(dir,'http-client.env.json');
+  const priv = path.join(dir,'http-client.private.env.json');
+  fs.writeFileSync(pub,'{"dev":{"token":"public"}}');
+  fs.writeFileSync(priv,'\uFEFF{"dev":{"token":"old","id":9007199254740993}}');
+  const target = store.target(await store.read(uri),'dev','token',false);
+  await store.save(target,'new',()=>true);
+  assert.equal(fs.readFileSync(pub,'utf8'),'{"dev":{"token":"public"}}');
+  assert.equal(fs.readFileSync(priv,'utf8'),'\uFEFF{"dev":{"token":"new","id":9007199254740993}}');
+  await assert.rejects(store.save(target,'overwrite',()=>true), /Cannot save/);
+  const fresh = store.target(await store.read(uri),'dev','token',false);
+  await assert.rejects(store.save(fresh,'overwrite',()=>false), /Cannot save/);
+  assert.equal((await store.read(uri)).get('dev').token,'new');
+  assert.equal(fs.readdirSync(dir).length,2);
+});
+
+test('new presets work without existing files and survive reopening', async t => {
+  const dir = fs.mkdtempSync(path.join(tmpdir(),'preset-create-'));
+  t.after(() => fs.rmSync(dir,{recursive:true,force:true}));
+  const store = environmentStore(s=>s);
+  const uri = {fsPath:path.join(dir,'demo.md')};
+  const target = store.target(await store.read(uri),'$shared','query.page',true);
+  await store.save(target,['1','3'],()=>true);
+  assert.deepEqual(fs.readdirSync(dir),['http-client.private.env.json']);
+  assert.deepEqual(store.presets(store.preview(uri),[])['query.page'],['1','3']);
+});

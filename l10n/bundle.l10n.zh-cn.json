@@ -50,7 +50,6 @@
   "Connection refused. Check the address and port.": "连接被拒绝，请检查地址和端口。",
   "Request timed out.": "请求超时。",
   "Press Enter to send": "按回车键发送",
-  "Temporary variables": "临时变量",
   "Exit": "退出",
   "Response fields": "出参说明",
   "Parameter presets": "参数预选值",
@@ -59,7 +58,9 @@
   "Delete preset": "删除预选值",
   "Apply": "应用",
   "Save": "保存",
-  "Temporary": "临时",
   "Check the value type.": "请检查值的类型。",
-  "No parameters found.": "未找到可设置的参数。"
+  "No parameters found.": "未找到可设置的参数。",
+  "Parameters": "参数",
+  "Request fields": "入参说明",
+  "Cannot save environment file: {0}": "无法保存环境文件，请检查文件是否已更改或只读：{0}"
 }

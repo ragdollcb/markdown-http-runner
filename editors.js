@@ -33,14 +33,18 @@ function registerEditors(vscode, context, register, invoke, environment) {
   const send = t('Send Request');
   const edit = t('Edit');
 
-  function provideCodeLenses(document) {
+  async function provideCodeLenses(document) {
     if (!vscode.workspace.isTrusted || document.uri.scheme !== 'file') return [];
     const result = [];
+    const version = document.version;
+    let label;
     for (const token of requestBlocks(document.getText())) {
+      label ??= await environment(document);
+      if (document.isClosed || document.version !== version) return [];
       const id = register(document.uri, token);
       const start = token.map[0];
       const range = new vscode.Range(start, 0, start, 3);
-      for (const [action, title] of [['send', '▶ ' + send], ['edit', '✎ ' + edit], ['environment', '◎ ' + environment(document.uri)]]) {
+      for (const [action, title] of [['send', '▶ ' + send], ['edit', '✎ ' + edit], ['environment', '◎ ' + label]]) {
         result.push(new vscode.CodeLens(range, { title, command: actionCommand, arguments: [id, action] }));
       }
     }
@@ -70,11 +74,13 @@ function registerEditors(vscode, context, register, invoke, environment) {
       vscode.window.showInformationMessage(t('No HTTP requests found in this document.'));
       return;
     }
+    const label = await environment(doc);
+    if (doc.isClosed) return;
     const picker = vscode.window.createQuickPick();
-    picker.title = t('HTTP request') + ' · ' + vscode.workspace.asRelativePath(uri) + ' · ' + environment(uri);
+    picker.title = t('HTTP request') + ' · ' + vscode.workspace.asRelativePath(uri) + ' · ' + label;
     picker.placeholder = t('Press Enter to send') + '     ·     ✎ ' + edit + '     ·     ⚙ ' + t('Environment');
     picker.matchOnDescription = true;
-    picker.buttons = [{ iconPath: new vscode.ThemeIcon('gear'), tooltip: environment(uri) }];
+    picker.buttons = [{ iconPath: new vscode.ThemeIcon('gear'), tooltip: label }];
     picker.items = items;
     function choose(item, action) {
       if (!item) return;

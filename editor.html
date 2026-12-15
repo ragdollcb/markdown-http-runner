@@ -23,7 +23,7 @@ textarea:focus { outline:1px solid var(--vscode-focusBorder); outline-offset:-1p
   <button hidden id="reset"></button>
   <span id="title"></span>
   <button hidden id="env" class="mhr-env"><span></span></button>
-  <button hidden id="variables" class="mhr-vars">{…}</button>
+  <button hidden id="variables" class="mhr-vars"></button>
 </header>
 <div hidden id="fields" class="mhr-hints"></div>
 <textarea hidden spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
@@ -36,9 +36,9 @@ const env = document.querySelector('#env');
 const send = document.querySelector('#send');
 const reset = document.querySelector('#reset');
 const variables = document.querySelector('#variables');
-const draft = bindDraft(field, document.querySelector('#fields'), (text,temporary) => {
+const draft = bindDraft(field, document.querySelector('#fields'), text => {
   update();
-  api.postMessage({type:'change', id, text, temporary});
+  api.postMessage({type:'change', id, text});
 });
 variables.onclick = () => api.postMessage({type:'variables', id});
 let id, original, sendLabel, sendingLabel;
@@ -65,7 +65,7 @@ window.addEventListener('message', ({data}) => {
     const empty = {text:'',slots:[]};
     draft.show(data.data ?? {initial:empty,draft:empty,fields:[]});
     variables.hidden = !id;
-    variables.title = data.variables;
+    variables.textContent = variables.title = data.variables;
     title.textContent = title.title = data.title;
     field.setAttribute('aria-label', data.editor);
     env.hidden = reset.hidden = send.hidden = field.hidden = !id;

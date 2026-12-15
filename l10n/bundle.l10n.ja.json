@@ -50,7 +50,6 @@
   "Connection refused. Check the address and port.": "接続が拒否されました。アドレスとポートを確認してください。",
   "Request timed out.": "リクエストがタイムアウトしました。",
   "Press Enter to send": "Enter キーで送信",
-  "Temporary variables": "一時変数",
   "Exit": "終了",
   "Response fields": "応答フィールド",
   "Parameter presets": "パラメーターの候補",
@@ -59,7 +58,9 @@
   "Delete preset": "候補を削除",
   "Apply": "適用",
   "Save": "保存",
-  "Temporary": "一時",
   "Check the value type.": "値の型を確認してください。",
-  "No parameters found.": "パラメーターが見つかりません。"
+  "No parameters found.": "パラメーターが見つかりません。",
+  "Parameters": "パラメーター",
+  "Request fields": "リクエスト項目",
+  "Cannot save environment file: {0}": "環境ファイルを保存できません: {0}"
 }

@@ -2,12 +2,14 @@
 
 ## 0.3.2
 
-- Choose parameter presets from environment files and Markdown tables, or manage temporary values while editing a draft.
+- Automatically select the first environment in file order, skipping `$shared`.
+
+- Choose parameter presets from environment files and Markdown tables, or save variables and presets through Parameters.
 
 - Switch between a request and its draft inside the existing preview without reloading the Markdown document.
 
-- Edit resolved requests inline in Markdown preview, override variables in memory and use nearby API tables for parameter hints.
-- Reserve response layout while loading and display response field descriptions.
+- Edit resolved requests inline in Markdown preview, highlight HTTP syntax and show field descriptions beside requests and JSON responses.
+- Reserve response layout while loading and size new two-column layouts to leave 66% for the document.
 
 ## 0.3.1
 

@@ -55,7 +55,7 @@
     env.firstChild.textContent = data.environment;
     env.title = data.environment;
     env.dataset.selected = String(data.selected);
-    button('{…}','variables','mhr-vars').title = data.variables;
+    button(data.variables,'variables','mhr-vars').title = data.variables;
     const editor = bindDraft(field,hints,update);
     reset.onclick = () => editor.reset();
     function update() {
@@ -68,7 +68,7 @@
       const sequence = ++data.sequence;
       for (const [action, element] of actions) {
         element.removeAttribute('href');
-        prepare({action, text, sequence, temporary:data.temporary}, element);
+        prepare({action, text, sequence}, element);
       }
       field.rows = Math.min(24,Math.max(3,field.value.split('\n').length));
     }
@@ -96,9 +96,72 @@
     field.focus({preventScroll:true});
   }
 
+  // 仅重绘当前请求的代码文本，保留预览的复制按钮和 Markdown 行号容器。
+  function highlight(toolbar) {
+    const code = toolbar.nextElementSibling?.querySelector('code');
+    if (!code || code.querySelector('.mhr-verb') || code.textContent.length > 65536) return;
+    const fragment = document.createDocumentFragment();
+    function token(text,kind) {
+      if (!kind) return fragment.append(text);
+      const span = document.createElement('span');
+      span.className = 'mhr-' + kind;
+      span.textContent = text;
+      fragment.append(span);
+    }
+    function parts(text,kind) {
+      for (const part of text.split(/(\{\{\s*[\w.$-]+\s*\}\})/g)) {
+        if (part) token(part,part.startsWith('{{') ? 'var' : kind);
+      }
+    }
+    let started = false, body = false;
+    for (const [i,line] of code.textContent.split('\n').entries()) {
+      if (i) token('\n');
+      const request = !started && /^(\s*)(GET|POST|HEAD|PATCH|DELETE|PUT|OPTIONS)(\s+)(.*)$/i.exec(line);
+      if (request) {
+        started = true;
+        token(request[1]);
+        token(request[2],'verb mhr-' + request[2].toLowerCase());
+        token(request[3]);
+        const [path,...query] = request[4].split(/([?&])/);
+        parts(path,'path');
+        for (const item of query) {
+          if (item === '?' || item === '&') token(item,'punct');
+          else {
+            const eq = item.indexOf('=');
+            if (eq === -1) parts(item,'name');
+            else {
+              parts(item.slice(0,eq),'name');
+              token('=','punct');
+              parts(item.slice(eq+1),'value');
+            }
+          }
+        }
+      } else if (started && !body && /^[^\s:]+:/.test(line)) {
+        const colon = line.indexOf(':');
+        token(line.slice(0,colon),'name');
+        token(':','punct');
+        parts(line.slice(colon+1),'value');
+      } else {
+        if (started && !line.trim()) body = true;
+        if (!body) parts(line);
+        else {
+          let pos = 0;
+          for (const m of line.matchAll(/"(?:\\.|[^"\\])*"|\{\{[^{}]+\}\}|\b(?:true|false|null|\d+(?:\.\d+)?)\b/g)) {
+            token(line.slice(pos,m.index));
+            pos = m.index + m[0].length;
+            parts(m[0],/^\s*:/.test(line.slice(pos)) ? 'name' : 'value');
+          }
+          token(line.slice(pos));
+        }
+      }
+    }
+    code.replaceChildren(fragment);
+  }
+
   function refresh() {
     if (!window.crypto?.subtle || typeof bindDraft !== 'function') return;
     for (const toolbar of document.querySelectorAll('.mhr-actions[data-draft]')) {
+      highlight(toolbar);
       const edit = toolbar.querySelector('.mhr-edit');
       if (!edit) continue;
       edit.onclick = event => {

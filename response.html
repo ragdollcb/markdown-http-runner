@@ -29,6 +29,7 @@ nav button[aria-pressed=true] { color:var(--vscode-textLink-foreground); box-sha
 mark { background:var(--vscode-editor-findMatchHighlightBackground,#785800);color:inherit;outline:1px solid var(--vscode-focusBorder) }
 button:disabled { opacity:.5;cursor:default }
 pre { flex:1; margin:0; padding:8px 16px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:var(--vscode-editor-font-size)/1.35 var(--vscode-editor-font-family) }
+.annotation::after { content:"  // " attr(data-note); color:var(--vscode-descriptionForeground); font: .92em var(--vscode-font-family); overflow-wrap:anywhere; }
 .key { color:var(--vscode-textLink-foreground) }
 .literal { color:var(--vscode-debugTokenExpression-number) }
 header, section, nav, #tools { flex-shrink:0 }
@@ -53,6 +54,26 @@ section { display:grid; grid-template-columns:minmax(0,1fr); gap:4px }
 #skeleton i:nth-child(4) { width:27% }
 .key[title] { text-decoration:underline dotted; text-underline-offset:3px; cursor:help }
 #template[aria-pressed=true] { background:var(--vscode-toolbar-activeBackground); color:var(--vscode-textLink-foreground) }
+@media (max-width: 620px) {
+  header,nav { padding:6px 8px; gap:2px; flex-wrap:wrap; overflow:visible }
+  header button,nav button { padding:5px 6px }
+  #origin { min-width:40px }
+  #clear,#clearAll { font-size:0; padding:5px 7px }
+  #clear::before,#clearAll::before { font-size:16px; line-height:1 }
+  #clear::before { content:"×" }
+  #clearAll::before { content:"⌫" }
+  #action { min-width:0 }
+  section { padding:8px 10px 2px }
+  #metrics { white-space:normal; min-height:3.2em; overflow-wrap:anywhere }
+  nav { font-size:.94em }
+  #copy { margin-left:auto }
+  @media (max-width:500px) {
+    nav::before { content:""; order:1; flex-basis:100% }
+    #copy,#copyCurl { order:2 }
+  }
+  #tools { padding:5px 8px }
+  pre { padding:8px 10px }
+}
 </style>
 </head>
 <body>
@@ -166,6 +187,15 @@ function formatJSON(text) {
   try { JSON.parse(text); } catch { return; }
   const fragment = document.createDocumentFragment();
   const parents = [];
+  let path = '', note = '';
+  function annotate() {
+    if (!note) return;
+    const comment = document.createElement('span');
+    comment.className = 'annotation';
+    comment.dataset.note = comment.title = note;
+    parent.append(comment);
+    note = '';
+  }
   let parent = fragment;
   let depth = 0, tokens = 0;
   const newline = () => '\n' + '  '.repeat(depth);
@@ -188,15 +218,22 @@ function formatJSON(text) {
         toggle.setAttribute('aria-expanded', String(!children.hidden));
       };
       parent.append(toggle,children);
-      parents.push(parent);
+      annotate();
+      parents.push({parent,path});
+      if (value === '[') path += '[]';
       parent = children;
       parent.append(newline());
     } else if (value === '}' || value === ']') {
+      annotate();
       depth--;
       parent.append(newline());
-      parent = parents.pop();
+      ({parent,path} = parents.pop());
       parent.append(value);
-    } else if (value === ',') parent.append(',' + newline());
+    } else if (value === ',') {
+      parent.append(',');
+      annotate();
+      parent.append(newline());
+    }
     else if (value === ':') parent.append(': ');
     else {
       const span = document.createElement('span');
@@ -204,8 +241,10 @@ function formatJSON(text) {
       if (!value.startsWith('"')) span.className = 'literal';
       else if (/^\s*:/.test(text.slice(token.index + value.length, token.index + value.length + 32))) {
         span.className = 'key';
-        const hint = hints.get(JSON.parse(value));
-        if (hint) span.title = hint;
+        const key = JSON.parse(value);
+        path = [parents.at(-1).path,key].filter(Boolean).join('.');
+        note = hints.get(path) || hints.get(path.replaceAll('[]','')) || hints.get(key);
+        if (note) span.title = note;
       }
       parent.append(span);
     }
@@ -258,7 +297,7 @@ window.onmessage = ({data}) => {
     el('clearAll').hidden = false;
     el('masked').textContent = data.masked ? labels.masked : '';
     find.placeholder = labels.find;
-    for (const key of ['back','next','prev','more']) {
+    for (const key of ['back','next','prev','more','clear','clearAll']) {
       el(key).title = labels[key];
       el(key).setAttribute('aria-label',labels[key]);
     }
@@ -280,7 +319,7 @@ window.onmessage = ({data}) => {
     values = {body:'',headers:'',request:resolved,fields:fields.join('\n\n')};
     for (const key of [...tabs,'copy','copyCurl','clear','clearAll']) el(key).textContent = labels[key];
     el('method').textContent = data.method;
-    el('origin').textContent = data.origin;
+    el('origin').textContent = el('origin').title = data.origin;
     el('status').textContent = labels.waiting;
     el('status').className = '';
     el('metrics').textContent = '';

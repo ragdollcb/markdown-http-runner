@@ -30,11 +30,22 @@ function responseView(vscode, context) {
     }
   }
 
+  async function resize(created) {
+    const layout = await vscode.commands.executeCommand('vscode.getEditorLayout');
+    if (panel !== created || created.viewColumn !== 2 || layout?.orientation !== 0 ||
+        layout.groups.length !== 2 || layout.groups.some(g => g.groups) ||
+        vscode.window.tabGroups.all.length !== 2) return;
+    await vscode.commands.executeCommand('vscode.setEditorLayout', {
+      orientation:0, groups:[{size:0.66},{size:0.34}]
+    });
+  }
+
   function open() {
     if (panel) {
       if (!panel.visible) panel.reveal(undefined, true);
       return;
     }
+    const single = vscode.window.tabGroups?.all.length === 1;
     panel = vscode.window.createWebviewPanel('markdownHttpRunner.response', t('HTTP response'),
       { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
       { enableScripts: true, localResourceRoots: [], retainContextWhenHidden: true });
@@ -47,6 +58,7 @@ function responseView(vscode, context) {
     web.onDidReceiveMessage(message => {
       if (!active || web !== panel?.webview) return;
       if (message.type === 'ready') {
+        if (!ready && single && panel.viewColumn === 2) resize(panel).catch(() => {});
         ready = true;
         for (const item of active.queue.splice(0)) post(item);
         return;
