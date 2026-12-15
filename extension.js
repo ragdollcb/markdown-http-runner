@@ -2,10 +2,10 @@ const vscode = require('vscode');
 const { createHash, randomUUID } = require('node:crypto');
 const { readFileSync } = require('node:fs');
 
+const { parseRequest, createTransport } = require('./http');
+const { environmentStore } = require('./environments');
+const { responseView } = require('./response');
 const refresh = 'Preview out of date. Refresh the preview and try again.';
-const unavailable = 'Could not load httpYac. Enable or update the httpYac extension.';
-const invalid = 'Use one enabled HTTP request per code block.';
-const failed = 'Request failed. Check the selected environment and the httpYac output.';
 const digest = value => createHash('sha256').update(value).digest('hex');
 const escapeHtml = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const editorId = 'markdownHttpRunner.editor';
@@ -24,12 +24,14 @@ function activate(context) {
   const slots = new Map();
   const sending = new Set();
   const t = vscode.l10n.t;
-  let current, view, httpYac;
-  const dependency = vscode.extensions.getExtension('anweber.vscode-httpyac');
+  let current, view;
+  const environments = environmentStore(t);
+  const transport = createTransport();
+  const response = responseView(vscode, context);
+  context.subscriptions.push(transport, response);
 
   function environment(uri) {
-    const store = httpYac?.documentStore;
-    const names = store?.getActiveEnvironment?.({ fileName: uri });
+    const names = environments.selected.get(uri.toString());
     return t('Environment') + (names?.length ? ' · ' + names.join(', ') : '');
   }
 
@@ -38,15 +40,23 @@ function activate(context) {
     if (requests.size) vscode.commands.executeCommand('markdown.preview.refresh');
   }
 
-  // 在渲染前尽早获取 httpYac 的文档环境，避免按当前活动编辑器猜测。
-  const ready = dependency?.activate().then(api => {
-    httpYac = api;
-    if (api?.environmentChanged) {
-      context.subscriptions.push(api.environmentChanged(refreshEnvironment));
-      refreshEnvironment();
+  async function chooseEnvironment(uri, envs) {
+    const key = uri.toString();
+    const previous = environments.selected.get(key) || [];
+    const items = [...envs.keys()].filter(name => name !== '$shared')
+      .map(label => ({ label, picked: previous.includes(label) }));
+    if (!items.length) {
+      vscode.window.showInformationMessage(t('No environments found. Add http-client.env.json.'));
+      return;
     }
-    return api;
-  }).catch(() => undefined);
+    const picked = await vscode.window.showQuickPick(items, {
+      title: t('Environment') + ' · ' + vscode.workspace.asRelativePath(uri),
+      canPickMany: true, ignoreFocusOut: true
+    });
+    if (!picked) return;
+    environments.selected.set(key, picked.map(item => item.label));
+    refreshEnvironment();
+  }
 
   function updateEditor() {
     if (!view) return;
@@ -121,6 +131,7 @@ function activate(context) {
   }
 
   async function run(entry, action) {
+    if (!vscode.workspace.isTrusted || !requests.has(entry.id)) return stale();
     if (sending.has(entry.slot)) return;
     sending.add(entry.slot);
     const draft = entry.draft;
@@ -141,57 +152,34 @@ function activate(context) {
         if (current === entry) updateEditor();
         return;
       }
-      const api = await ready;
-      const edited = action === 'draft';
-      const store = api?.documentStore;
-      if (!store?.getHttpFile || (edited && (!store.parse || !store.send || !api.responseStore?.add))) {
-        vscode.window.showErrorMessage(t(unavailable));
-        return;
-      }
+      const envs = await environments.read(entry.uri, vscode.workspace.getWorkspaceFolder(entry.uri)?.uri.fsPath);
       if (action === 'environment') {
-        await vscode.commands.executeCommand('httpyac.toggle-env', { document });
-        if (!api.environmentChanged) refreshEnvironment();
+        await chooseEnvironment(entry.uri, envs);
         return;
       }
-      let end = entry.end;
-      if (edited) {
-        if (/^\s*(?:`{3,}|~{3,})/m.test(draft)) return vscode.window.showWarningMessage(t(invalid));
-        lines.splice(entry.start + 1, end - entry.start - 1, draft);
-        end = entry.start + 1 + draft.split('\n').length;
-      }
-      // 解析独立的 Markdown 副本，保留相对路径和全局声明，不污染原文件的解析缓存。
-      const file = edited ? await store.parse(document.uri, lines.join('\n')) : await store.getHttpFile(document);
-      // 文档首行就是围栏时，httpYac 6.16.7 将请求起点记在围栏行。
-      const regions = file?.httpRegions.filter(region => region.request &&
-        region.symbol.startLine >= entry.start && region.symbol.startLine < end);
-      if (regions?.length !== 1 || regions[0].metaData?.disabled) {
-        vscode.window.showWarningMessage(t(invalid));
-        return;
-      }
-      const region = regions[0];
-      const method = region.request.method?.toUpperCase() || 'HTTP';
+      const edited = action === 'draft';
+      const template = edited ? draft : lines.slice(entry.start + 1, entry.end).join('\n');
+      const names = environments.selected.get(entry.uri.toString());
+      const request = parseRequest(template, environments.values(envs, names || []), t);
+      const { method } = request;
       const policy = vscode.workspace.getConfiguration('markdownHttpRunner')
         .get('confirmRequests', 'nonReadOnly');
       if (policy === 'always' || (policy !== 'never' && !['GET', 'HEAD', 'OPTIONS'].includes(method))) {
         const send = t('Send Request');
         const message = t('Send {0} request from {1}, line {2}?', method,
-          vscode.workspace.asRelativePath(document.uri), String(Math.max(entry.start + 1, region.symbol.startLine) + 1));
+          vscode.workspace.asRelativePath(document.uri), String(entry.start + 2));
         if (await vscode.window.showWarningMessage(message, { modal: true }, send) !== send) return;
       }
       // 等待确认期间可能发生编辑。避免按旧行号发送另一条请求。
       if (!vscode.workspace.isTrusted || document.isClosed || document.version !== version ||
-          !requests.has(entry.id) || (edited && (current !== entry || entry.draft !== draft))) return stale();
-      if (edited) {
-        await store.send({
-          httpFile: file, httpRegion: region, activeEnvironment: store.getActiveEnvironment(file),
-          logResponse: (response, context) => response && api.responseStore.add(response, context)
-        });
-        return;
-      }
-      // 仅打开预览时没有可见的文本编辑器，显式指定文档，避免发送其他标签页的请求。
-      await vscode.commands.executeCommand('httpyac.send', { document }, region.symbol.startLine);
-    } catch {
-      vscode.window.showErrorMessage(t(failed));
+          !requests.has(entry.id) || names !== environments.selected.get(entry.uri.toString()) ||
+          (edited && (current !== entry || entry.draft !== draft))) return stale();
+      await response.send(transport, request, template, () => {
+        if (edited && (current !== entry || entry.draft !== draft)) return stale();
+        return run(entry, action);
+      });
+    } catch (error) {
+      vscode.window.showWarningMessage(error.message);
     } finally {
       sending.delete(entry.slot);
       busy(false);

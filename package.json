@@ -7,7 +7,7 @@
     "color": "#10294f",
     "theme": "dark"
   },
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "%description%",
   "categories": [
     "Testing",
@@ -15,21 +15,18 @@
   ],
   "keywords": [
     "md", "http", "md http", "markdown", "markdown http", "markdown preview",
-    "http runner", "http client", "http request", "httpyac", "rest", "rest client",
+    "http runner", "http client", "http request", "undici", "rest", "rest client",
     "rest api", "api", "api testing", "api client", "api documentation",
     "send request", "request", "preview", "接口测试", "接口文档", "发送请求",
     "markdown api", "markdown rest", "restclient", "api test", "api tester",
     "接口调试", "前后端联调"
   ],
   "engines": {
-    "vscode": "^1.90.0"
+    "vscode": "^1.98.0"
   },
-  "main": "./extension.js",
+  "main": "./dist/extension.js",
   "activationEvents": [
     "onUri"
-  ],
-  "extensionDependencies": [
-    "anweber.vscode-httpyac"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -77,10 +74,16 @@
     }
   },
   "scripts": {
-    "test": "node --test test/runner.test.js",
+    "build": "esbuild extension.js --bundle --platform=node --target=node20.18 --external:vscode --outfile=dist/extension.js --minify --legal-comments=inline",
+    "vscode:prepublish": "npm run build",
+    "test": "node --test test/*.test.js",
     "package": "vsce package --no-dependencies"
   },
+  "dependencies": {
+    "undici": "7.30.5"
+  },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "@vscode/vsce": "4.1.1"
   },
   "license": "MIT",

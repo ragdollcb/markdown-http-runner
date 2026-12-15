@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Bundle an Undici 7 client with persistent connections. VS Code 1.98 or later is required.
+- Select JSON environments per document and run original requests and drafts without httpYac.
+- Reuse a response panel with JSON formatting, headers, elapsed time, streaming SSE, cancellation and resend.
+- Migration: httpYac scripts, file directives and extension-specific settings are not supported. Review the README before upgrading.
+
 ## 0.2.0
 
 - Switch httpYac environments from Markdown previews.

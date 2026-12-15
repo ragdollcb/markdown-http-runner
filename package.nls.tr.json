@@ -1,5 +1,5 @@
 {
-  "description": "Markdown (.md) önizlemesinde HTTP isteklerini düzenleyip gönderin, httpYac ortamını değiştirin ve REST API’lerini test edin.",
+  "description": "Markdown (.md) önizlemesinde HTTP isteklerini düzenleyip gönderin, ortamı değiştirin ve REST API’lerini test edin.",
   "panel": "HTTP İstekleri",
   "always": "Her isteği onayla.",
   "nonReadOnly": "GET, HEAD ve OPTIONS dışındaki yöntemleri onayla.",

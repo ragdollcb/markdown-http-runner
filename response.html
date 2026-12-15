@@ -1,0 +1,137 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-__NONCE__'; script-src 'nonce-__NONCE__'">
+<style nonce="__NONCE__">
+body { height:100vh; display:flex; flex-direction:column; box-sizing:border-box; padding:0; }
+header,nav { display:flex; align-items:center; flex-wrap:wrap; gap:4px; padding:8px 12px }
+header { background:var(--vscode-sideBar-background) }
+#origin { color:var(--vscode-descriptionForeground); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1; min-width:80px }
+button { cursor:pointer; color:inherit; border:0; background:none; border-radius:4px; padding:5px 8px; font:inherit }
+button:hover { background:var(--vscode-toolbar-hoverBackground) }
+button:focus-visible { outline:1px solid var(--vscode-focusBorder) }
+#action { background:var(--vscode-button-background); color:var(--vscode-button-foreground) }
+section { display:flex; padding:12px 16px 2px; align-items:baseline; gap:12px; flex-wrap:wrap; font-family:var(--vscode-editor-font-family) }
+strong { font-size:1.2em; color:var(--vscode-textLink-foreground) }
+.ok { color:var(--vscode-testing-iconPassed) }
+.error { color:var(--vscode-errorForeground) }
+#metrics { color:var(--vscode-descriptionForeground); font-variant-numeric:tabular-nums }
+nav { border-bottom:1px solid var(--vscode-panel-border) }
+nav button[aria-pressed=true] { color:var(--vscode-textLink-foreground); box-shadow:inset 0 -2px var(--vscode-focusBorder) }
+#copy { margin-left:auto }
+pre { flex:1; margin:0; padding:8px 16px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:var(--vscode-editor-font-size)/1.35 var(--vscode-editor-font-family) }
+.key { color:var(--vscode-textLink-foreground) }
+.literal { color:var(--vscode-debugTokenExpression-number) }
+</style>
+</head>
+<body>
+<header><b id="method"></b><span id="origin"></span><button id="clear"></button><button id="action"></button></header>
+<section><strong id="status" role="status"></strong><span id="metrics"></span></section>
+<nav><button id="body"></button><button id="headers"></button><button id="request"></button><button id="copy"></button></nav>
+<pre tabindex="0"></pre>
+<script nonce="__NONCE__">
+const api = acquireVsCodeApi();
+const el = id => document.getElementById(id);
+const output = document.querySelector('pre');
+const tabs = ['body','headers','request'];
+let id, labels, done, tab, values;
+
+function display() {
+  for (const key of tabs) el(key).setAttribute('aria-pressed',key === tab);
+  output.textContent = values[tab];
+  output.scrollTop = 0;
+}
+
+// 只对小响应排版，保持数字和字符串的原始字面量，避免长整型 ID 精度损失。
+function formatJSON(text) {
+  if (text.length > 131072 || !/^\s*[\[{]/.test(text)) return;
+  try { JSON.parse(text); } catch { return; }
+  const fragment = document.createDocumentFragment();
+  let depth = 0;
+  const newline = () => '\n' + '  '.repeat(depth);
+  for (const token of text.matchAll(/"(?:\\.|[^"\\])*"|[^\s,{}[\]":]+|[,:{}[\]]/g)) {
+    const value = token[0];
+    if (value === '{' || value === '[') {
+      if (++depth > 80) return;
+      fragment.append(value + newline());
+    } else if (value === '}' || value === ']') {
+      depth--;
+      fragment.append(newline() + value);
+    } else if (value === ',') fragment.append(',' + newline());
+    else if (value === ':') fragment.append(': ');
+    else {
+      const span = document.createElement('span');
+      span.textContent = value;
+      if (!value.startsWith('"')) span.className = 'literal';
+      else if (/^\s*:/.test(text.slice(token.index + value.length, token.index + value.length + 32))) span.className = 'key';
+      fragment.append(span);
+    }
+  }
+  output.replaceChildren(fragment);
+}
+
+for (const key of tabs) el(key).onclick = () => {
+  tab = key;
+  display();
+  if (done && tab === 'body') formatJSON(values.body);
+};
+el('copy').onclick = async () => {
+  await navigator.clipboard.writeText(values[tab]);
+  el('copy').textContent = '✓';
+  setTimeout(() => { el('copy').textContent = labels.copy; },1100);
+};
+el('action').onclick = () => api.postMessage({id,type:done?'resend':'cancel'});
+el('clear').onclick = () => {
+  api.postMessage({id,type:'clear'});
+  id = undefined;
+  values = {body:'',headers:'',request:''};
+  for (const key of ['method','origin','status','metrics']) el(key).textContent = '';
+  el('action').hidden = el('clear').hidden = true;
+  display();
+};
+window.onmessage = ({data}) => {
+  if (data.labels) {
+    ({id,labels} = data);
+    tab = 'body';
+    done = false;
+    values = {body:'',headers:'',request:data.template};
+    for (const key of [...tabs,'copy','clear']) el(key).textContent = labels[key];
+    el('method').textContent = data.method;
+    el('origin').textContent = data.origin;
+    el('status').textContent = labels.waiting;
+    el('status').className = '';
+    el('metrics').textContent = '';
+    el('action').hidden = false;
+    el('action').textContent = labels.cancel;
+    el('clear').hidden = true;
+    display();
+    return;
+  }
+  if (!id || data.id !== id) return;
+  done = !!data.done;
+  if (data.error) {
+    el('status').textContent = data.error;
+    el('status').className = 'error';
+  } else {
+    el('status').textContent = ['HTTP', data.status, data.reason].join(' ');
+    el('status').className = data.status >= 400 ? 'error' : 'ok';
+    el('metrics').textContent = data.elapsed + ' ms  ·  ' + data.bytes.toLocaleString() + ' B';
+    el('metrics').title = 'TTFB ≈ ' + data.firstByte + ' ms';
+    values.headers = Object.entries(data.headers).map(([k,v]) => k + ': ' + v).join('\n');
+    values.body += data.chunk;
+    if (tab === 'headers') output.textContent = values.headers;
+    if (tab === 'body') output.append(data.chunk);
+    if (done && tab === 'body') requestAnimationFrame(() => {
+      if (data.id === id && tab === 'body') formatJSON(values.body);
+    });
+  }
+  if (done) {
+    el('clear').hidden = false;
+    el('action').textContent = '↻ ' + labels.send;
+  }
+};
+api.postMessage({type:'ready'});
+</script>
+</body>
+</html>

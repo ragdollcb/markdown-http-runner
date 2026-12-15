@@ -1,5 +1,5 @@
 {
-  "description": "Markdown (.md) 미리 보기에서 HTTP 요청을 편집하고 보내며 httpYac 환경을 전환하고 REST API를 테스트합니다.",
+  "description": "Markdown (.md) 미리 보기에서 HTTP 요청을 편집하고 보내며 환경을 전환하고 REST API를 테스트합니다.",
   "panel": "HTTP 요청",
   "always": "모든 요청을 확인합니다.",
   "nonReadOnly": "GET, HEAD, OPTIONS 외에는 확인합니다.",

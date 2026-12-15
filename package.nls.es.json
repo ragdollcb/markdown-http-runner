@@ -1,5 +1,5 @@
 {
-  "description": "Edita y envía solicitudes HTTP desde la vista previa de Markdown (.md), cambia de entorno de httpYac y prueba API REST.",
+  "description": "Edita y envía solicitudes HTTP desde la vista previa de Markdown (.md), cambia de entorno y prueba API REST.",
   "panel": "Solicitudes HTTP",
   "always": "Confirmar cada solicitud.",
   "nonReadOnly": "Confirmar salvo para GET, HEAD y OPTIONS.",

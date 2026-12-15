@@ -1,5 +1,5 @@
 {
-  "description": "Upravujte a odesílejte požadavky HTTP z náhledu Markdown (.md), přepínejte prostředí httpYac a testujte REST API.",
+  "description": "Upravujte a odesílejte požadavky HTTP z náhledu Markdown (.md), přepínejte prostředí a testujte REST API.",
   "panel": "Požadavky HTTP",
   "always": "Potvrdit každý požadavek.",
   "nonReadOnly": "Potvrdit vše kromě GET, HEAD a OPTIONS.",

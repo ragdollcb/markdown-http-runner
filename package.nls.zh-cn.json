@@ -1,5 +1,5 @@
 {
-  "description": "在 Markdown（.md）预览中直接发送 HTTP 请求，临时编辑请求、切换 httpYac 环境，测试和演示 REST API。",
+  "description": "在 Markdown（.md）预览中直接发送 HTTP 请求，临时编辑请求、切换环境，测试和演示 REST API。",
   "panel": "HTTP 请求",
   "always": "每次发送前确认。",
   "nonReadOnly": "除 GET、HEAD 和 OPTIONS 外均需确认。",

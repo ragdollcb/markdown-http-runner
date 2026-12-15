@@ -1,5 +1,5 @@
 {
-  "description": "Modifiez et envoyez des requêtes HTTP dans l’aperçu Markdown (.md), changez d’environnement httpYac et testez vos API REST.",
+  "description": "Modifiez et envoyez des requêtes HTTP dans l’aperçu Markdown (.md), changez d’environnement et testez vos API REST.",
   "panel": "Requêtes HTTP",
   "always": "Confirmer chaque requête.",
   "nonReadOnly": "Confirmer sauf pour GET, HEAD et OPTIONS.",

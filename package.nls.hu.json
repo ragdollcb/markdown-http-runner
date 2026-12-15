@@ -1,5 +1,5 @@
 {
-  "description": "HTTP-kérések szerkesztése és küldése a Markdown (.md) előnézetéből, httpYac-környezetek váltása és REST API-k tesztelése.",
+  "description": "HTTP-kérések szerkesztése és küldése a Markdown (.md) előnézetéből, környezetek váltása és REST API-k tesztelése.",
   "panel": "HTTP-kérések",
   "always": "Minden kérés megerősítése.",
   "nonReadOnly": "Megerősítés a GET, HEAD és OPTIONS kivételével.",

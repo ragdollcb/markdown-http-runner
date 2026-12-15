@@ -1,5 +1,5 @@
 {
-  "description": "Edytuj i wysyłaj żądania HTTP z podglądu Markdown (.md), zmieniaj środowiska httpYac i testuj interfejsy REST API.",
+  "description": "Edytuj i wysyłaj żądania HTTP z podglądu Markdown (.md), zmieniaj środowiska i testuj interfejsy REST API.",
   "panel": "Żądania HTTP",
   "always": "Potwierdzaj każde żądanie.",
   "nonReadOnly": "Potwierdzaj poza GET, HEAD i OPTIONS.",

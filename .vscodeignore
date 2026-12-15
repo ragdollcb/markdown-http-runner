@@ -1,5 +1,7 @@
 **/*
-!extension.js
+!dist/extension.js
+!response.html
+!THIRD_PARTY_NOTICES.txt
 !preview.css
 !package.json
 !package.nls*.json

@@ -1,5 +1,5 @@
 {
-  "description": "HTTP-Anfragen in der Markdown-Vorschau (.md) bearbeiten und senden, httpYac-Umgebungen wechseln und REST-APIs testen.",
+  "description": "HTTP-Anfragen in der Markdown-Vorschau (.md) bearbeiten und senden, Umgebungen wechseln und REST-APIs testen.",
   "panel": "HTTP-Anfragen",
   "always": "Jede Anfrage bestätigen.",
   "nonReadOnly": "Außer GET, HEAD und OPTIONS alle Methoden bestätigen.",

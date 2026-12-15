@@ -14,13 +14,13 @@
 
 | In the preview | What happens |
 | --- | --- |
-| **Send Request** | Runs the original example. [httpYac](https://marketplace.visualstudio.com/items?itemName=anweber.vscode-httpyac) displays the response in your configured view. |
+| **Send Request** | Runs the original example. A reusable response panel shows status, elapsed time, decoded bytes, formatted JSON, headers and the request template. |
 | **Edit** | Opens a draft in the bottom panel. Change the method, URL, headers or body and press `Ctrl+Enter` (`Cmd+Enter` on macOS). **Reset** restores the original. |
-| **Environment** | Selects an httpYac environment for this document. The toolbar shows the selected names. |
+| **Environment** | Selects one or more environments for this document. The toolbar shows the selected names. |
 
 ## Try the city search
 
-Install in VS Code 1.90 or later with [httpYac](https://marketplace.visualstudio.com/items?itemName=anweber.vscode-httpyac) enabled. You can also install from the command line.
+Version 0.3.0 requires VS Code 1.98 or later. The [Undici](https://github.com/nodejs/undici) client is bundled, so you need no extra extension. Install from the command line or the Marketplace.
 
 ```sh
 code --install-extension monstercat.markdown-http-runner
@@ -79,19 +79,27 @@ Replace the URL with `{{base_url}}/search`. Add a local `http-client.private.env
 { "local": { "base_url": "http://127.0.0.1:8000" } }
 ```
 
-Click **Environment** and select `local`. Your existing [httpYac environments](https://httpyac.github.io/guide/environments.html), variables and scripts work here too.
+Click **Environment**, check `local` and press Enter. Clear all selections to use shared variables only.
+
+The extension looks for the nearest directory containing `http-client.env.json` or `http-client.private.env.json`, starting beside the document and stopping at the workspace root. Private values override public ones within the same environment. Selected environments override `$shared` in picker order. Use `{{name}}` in URLs, headers and bodies. Restarting VS Code clears environment selections.
+
+## Moving from 0.2
+
+- Requests now run directly through Undici. Review the destination before sending. The extension does not inherit httpYac settings, scripts, proxy configuration or cookies. Script blocks and file directives are rejected. Redirects are shown as responses.
+- Use GET, HEAD, POST, PUT, PATCH, DELETE or OPTIONS with an absolute HTTP(S) URL. Separate headers and the UTF-8 body with a blank line. Values are substituted as text.
+- The panel handles one request at a time, including live SSE updates. **Cancel** stops the client. The response panel's send button rechecks the original or unchanged draft and uses the current environment. **HTTP request** shows the template with placeholders. The decoded body limit is 16 MiB.
 
 ## Good to know
 
 - Use one enabled request per top-level `http` or `rest` block. Start and end with exactly three backticks at column one. The buttons appear in VS Code’s built-in preview only.
 - Drafts live in memory per block. Closing the document, changing the source block or moving it to another line clears the draft. If a link expires, run **Markdown: Refresh Preview**.
 - The user setting `markdownHttpRunner.confirmRequests` defaults to `nonReadOnly`, which prompts for all methods except GET, HEAD and OPTIONS. Choose `always` or `never` to change this. Even GET requests can run scripts.
-- The UI follows VS Code’s display language across 15 locales. The httpYac picker uses its own translations.
+- The UI follows VS Code’s display language across 15 locales.
 
 <details>
 <summary>Development and compatibility</summary>
 
-Use Node.js 24 and npm. Run `npm ci`, `npm test` and `npm run package`. Install the VSIX with **Extensions: Install from VSIX**. The extension uses httpYac’s internal document and response APIs, tested with httpYac 6.16.7 on Windows.
+Use Node.js 24 and npm. Run `npm ci`, `npm test` and `npm run package`. Packaging runs esbuild automatically. For local development, run `npm run build` before launching the Extension Development Host.
 
 </details>
 

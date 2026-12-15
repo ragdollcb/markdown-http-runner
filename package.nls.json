@@ -1,5 +1,5 @@
 {
-  "description": "Run HTTP requests directly from Markdown (.md) previews. Edit requests, switch httpYac environments and test REST APIs without leaving your docs.",
+  "description": "Send HTTP requests directly from Markdown (.md) previews. Edit drafts, switch environments and test REST APIs with the built-in Undici client.",
   "panel": "HTTP Requests",
   "always": "Confirm every request.",
   "nonReadOnly": "Confirm methods other than GET, HEAD and OPTIONS.",
