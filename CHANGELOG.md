@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.1
+
+- Send immediately by default. Localize confirmation options, navigation hints, clipboard feedback and common connection errors.
+
+- Attach request actions to the Markdown code block, show the HTTP method on the send button and let users filter environments by variable name.
+
+- Add binary detection, paged responses, JSON folding, cross-page search and connection, TTFB and download timings.
+- Show live draft mappings and resolved requests at send time. Optionally mask common credentials, copy a POSIX cURL command and clear temporary data across documents.
+
+- Release environment selections on document close, read private variables on demand and batch streaming updates to reduce memory use.
+
+- Send and edit Markdown requests from source CodeLens actions and the HTTP Requests picker in the built-in rich-text editor.
+- Share environment selection and drafts across open editors. Load Undici only when sending a request.
+
 ## 0.3.0
 
 - Bundle an Undici 7 client with persistent connections. VS Code 1.98 or later is required.

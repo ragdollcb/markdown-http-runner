@@ -7,7 +7,7 @@
     "color": "#10294f",
     "theme": "dark"
   },
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "%description%",
   "categories": [
     "Testing",
@@ -26,6 +26,7 @@
   },
   "main": "./dist/extension.js",
   "activationEvents": [
+    "onLanguage:markdown",
     "onUri"
   ],
   "capabilities": {
@@ -37,6 +38,34 @@
     }
   },
   "contributes": {
+    "commands": [
+      {
+        "command": "markdownHttpRunner.clear",
+        "title": "%clearAll%",
+        "category": "Markdown HTTP Runner"
+      },
+      {
+        "command": "markdownHttpRunner.requests",
+        "title": "%panel%",
+        "category": "Markdown HTTP Runner",
+        "icon": "$(list-selection)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "markdownHttpRunner.requests",
+          "when": "isWorkspaceTrusted && resourceScheme == file && !isInDiffEditor && !activeCustomEditorTextDiff && (activeCustomEditorId == vscode.markdown.editor || activeCustomEditorId == vscode.markdown.preview.editor || (resourceLangId == markdown && activeEditor == workbench.editors.files.textFileEditor))",
+          "group": "navigation@2"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "markdownHttpRunner.requests",
+          "when": "isWorkspaceTrusted && resourceScheme == file && (resourceLangId == markdown || activeCustomEditorId == vscode.markdown.editor || activeCustomEditorId == vscode.markdown.preview.editor)"
+        }
+      ]
+    },
     "viewsContainers": {
       "panel": [
         { "id": "markdownHttpRunner", "title": "%panel%", "icon": "assets/icon.svg" }
@@ -52,8 +81,14 @@
       "./preview.css"
     ],
     "configuration": {
-      "title": "Markdown HTTP Runner",
+      "title": "%settings%",
       "properties": {
+        "markdownHttpRunner.maskSensitive": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "description": "%maskSensitive%"
+        },
         "markdownHttpRunner.confirmRequests": {
           "type": "string",
           "enum": [
@@ -61,7 +96,12 @@
             "nonReadOnly",
             "never"
           ],
-          "default": "nonReadOnly",
+          "default": "never",
+          "enumItemLabels": [
+            "%alwaysLabel%",
+            "%writeLabel%",
+            "%neverLabel%"
+          ],
           "enumDescriptions": [
             "%always%",
             "%nonReadOnly%",
@@ -77,6 +117,7 @@
     "build": "esbuild extension.js --bundle --platform=node --target=node20.18 --external:vscode --outfile=dist/extension.js --minify --legal-comments=inline",
     "vscode:prepublish": "npm run build",
     "test": "node --test test/*.test.js",
+    "stress": "node --expose-gc test/stress.js",
     "package": "vsce package --no-dependencies"
   },
   "dependencies": {

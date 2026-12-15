@@ -4,5 +4,11 @@
   "always": "Potvrdit každý požadavek.",
   "nonReadOnly": "Potvrdit vše kromě GET, HEAD a OPTIONS.",
   "never": "Odeslat ihned po kliknutí.",
-  "confirm": "Vyžádat potvrzení před odesláním z náhledu Markdown."
+  "confirm": "Zvolte, kdy potvrdit odeslání nebo opakování požadavku.",
+  "clearAll": "Vymazat dočasná data",
+  "maskSensitive": "Skrýt běžné přihlašovací údaje v panelu odpovědi a v příkazech cURL od dalšího požadavku.",
+  "settings": "Markdown HTTP Runner · Požadavky HTTP",
+  "alwaysLabel": "Vždy",
+  "writeLabel": "Pouze zápis",
+  "neverLabel": "Nikdy"
 }

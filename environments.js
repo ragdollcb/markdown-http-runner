@@ -1,24 +1,19 @@
 const path = require('node:path');
-const { readFile, stat } = require('node:fs/promises');
+const { readFile } = require('node:fs/promises');
 
 const files = ['http-client.env.json', 'http-client.private.env.json'];
 const isObject = value => value && typeof value === 'object' && !Array.isArray(value);
 
 function environmentStore(t) {
-  const cache = new Map();
   const selected = new Map();
 
   async function load(filename) {
     try {
-      const { mtimeMs, size } = await stat(filename);
-      const cached = cache.get(filename);
-      if (cached?.mtimeMs === mtimeMs && cached.size === size) return cached.data;
+      // 只在选择环境和发送时读取，避免长期保留不同项目的私有变量。
       const data = JSON.parse((await readFile(filename, 'utf8')).replace(/^\uFEFF/, ''));
       if (!isObject(data) || !Object.values(data).every(isObject)) throw Error();
-      cache.set(filename, { mtimeMs, size, data });
       return data;
     } catch (error) {
-      cache.delete(filename);
       if (error.code === 'ENOENT') return;
       throw Error(t('Cannot read environment file: {0}', filename));
     }

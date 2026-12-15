@@ -4,21 +4,28 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-__NONCE__'; script-src 'nonce-__NONCE__'">
 <style nonce="__NONCE__">
-body { height:100vh; display:flex; flex-direction:column; padding:0 12px; box-sizing:border-box; }
-header { display:flex; align-items:center; gap:6px; padding:6px 0; flex-wrap:wrap }
-#title { flex:1; min-width:90px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--vscode-descriptionForeground) }
-.dirty::before { content:"● "; color:var(--vscode-textLink-foreground) }
-button { font:inherit; border:0; border-radius:4px; padding:4px 10px; color:inherit; background:transparent; cursor:pointer }
-button:hover { background:var(--vscode-toolbar-hoverBackground) }
-#send { color:var(--vscode-button-foreground); background:var(--vscode-button-background) }
-#send:hover { background:var(--vscode-button-hoverBackground) }
-button:disabled { opacity:.55; cursor:default }
-textarea { flex:1; resize:none; min-height:0; margin-bottom:8px; padding:8px 12px; border:1px solid var(--vscode-panel-border); background:var(--vscode-editor-background); color:var(--vscode-editor-foreground); font:var(--vscode-editor-font-size)/1.5 var(--vscode-editor-font-family); }
-button:focus-visible,textarea:focus { outline:1px solid var(--vscode-focusBorder) }
+__TOOLBAR__
+body { height:100vh; display:flex; flex-direction:column; margin:0; padding:5px 10px 8px; box-sizing:border-box }
+#title { flex:1 1 80px; padding:0 5px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; direction:rtl; text-align:left; color:var(--vscode-descriptionForeground); font:12px var(--vscode-editor-font-family,monospace) }
+#title.dirty::before { content:"● "; color:var(--vscode-textLink-foreground) }
+header:has(#send[hidden]) { flex:1; border:0; background:none }
+header:has(#send[hidden]) #title { text-align:center; white-space:normal; direction:ltr; font:inherit }
+body .mhr-actions button:disabled { opacity:.55; cursor:default }
+#reset::before { content:"↶"; font:18px/16px system-ui }
+textarea { flex:1; resize:none; min-height:0; padding:10px 12px; border:1px solid var(--vscode-panel-border); border-top:0; border-radius:0 0 7px 7px; background:var(--vscode-editor-background); color:var(--vscode-editor-foreground); font:var(--vscode-editor-font-size)/1.55 var(--vscode-editor-font-family); tab-size:2 }
+textarea:focus { outline:1px solid var(--vscode-focusBorder); outline-offset:-1px }
+#mappings { margin:0; max-height:28vh; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; padding:6px 12px; color:var(--vscode-textLink-foreground); background:var(--vscode-textCodeBlock-background); border-inline:1px solid var(--vscode-panel-border); font:12px/1.6 var(--vscode-editor-font-family,monospace); user-select:text }
+@media(max-width:520px) { header:has(#send:not([hidden])) #title { display:none } }
 </style>
 </head>
 <body>
-<header><span id="title"></span><button hidden id="env"></button><button hidden id="reset"></button><button hidden id="send"></button></header>
+<header class="mhr-actions">
+  <button hidden id="send" class="mhr-send"><span></span><span class="mhr-method"></span></button>
+  <button hidden id="reset"></button>
+  <span id="title"></span>
+  <button hidden id="env" class="mhr-env"><span></span></button>
+</header>
+<pre hidden id="mappings" tabindex="0"></pre>
 <textarea hidden spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
 <script nonce="__NONCE__">
 const api = acquireVsCodeApi();
@@ -27,12 +34,25 @@ const title = document.querySelector('#title');
 const env = document.querySelector('#env');
 const send = document.querySelector('#send');
 const reset = document.querySelector('#reset');
-let id, original;
-function change() {
+const mappings = document.querySelector('#mappings');
+let pending;
+let id, original, sendLabel, sendingLabel;
+function update() {
   reset.disabled = field.value === original;
   title.classList.toggle('dirty', !reset.disabled);
-  api.postMessage({type:'change', id, text:field.value});
+  const line = field.value.match(/^(?:[ \t]*(?:#.*|\/\/.*)?\r?\n)*[ \t]*(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\s/i);
+  send.lastElementChild.hidden = !line;
+  send.lastElementChild.textContent = line ? line[1].toUpperCase() : '';
 }
+function change() {
+  update();
+  api.postMessage({type:'change', id, text:field.value});
+  clearTimeout(pending);
+  pending = setTimeout(() => api.postMessage({type:'mappings', id}), 180);
+}
+window.addEventListener('focus', () => {
+  if (id && field.value.includes('{{')) api.postMessage({type:'mappings', id});
+});
 field.oninput = change;
 reset.onclick = () => { field.value = original; change(); field.focus(); };
 env.onclick = () => api.postMessage({type:'environment', id});
@@ -45,22 +65,37 @@ field.onkeydown = event => {
 };
 window.addEventListener('message', ({data}) => {
   if (data.type === 'load') {
+    clearTimeout(pending);
+    mappings.hidden = true;
+    mappings.textContent = '';
     id = data.id;
     original = data.original ?? '';
     title.textContent = title.title = data.title;
     field.value = data.text ?? '';
     field.setAttribute('aria-label', data.editor);
     env.hidden = reset.hidden = send.hidden = field.hidden = !id;
-    reset.textContent = '↺ ' + data.reset;
-    send.textContent = '▶ ' + data.send;
+    reset.textContent = data.reset;
+    sendLabel = data.send;
+    sendingLabel = data.sending;
+    send.firstElementChild.textContent = sendLabel;
     send.title = data.send + ' (Ctrl / ⌘ + Enter)';
-    reset.disabled = field.value === original;
-    title.classList.toggle('dirty', !reset.disabled);
+    update();
     if (id) field.focus();
   }
   if (data.id !== id) return;
-  if (data.label) env.textContent = '⚙ ' + data.label;
-  if (typeof data.busy === 'boolean') env.disabled = send.disabled = data.busy;
+  if (data.type === 'mappings') {
+    mappings.textContent = data.mappings;
+    mappings.hidden = !data.mappings;
+    mappings.scrollTop = 0;
+  }
+  if (data.label) {
+    env.firstElementChild.textContent = env.title = data.label;
+    env.dataset.selected = String(data.selected);
+  }
+  if (typeof data.busy === 'boolean') {
+    env.disabled = send.disabled = data.busy;
+    send.firstElementChild.textContent = data.busy ? sendingLabel : sendLabel;
+  }
 });
 api.postMessage({type:'ready'});
 </script>

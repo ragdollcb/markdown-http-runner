@@ -4,5 +4,11 @@
   "always": "Confirm every request.",
   "nonReadOnly": "Confirm methods other than GET, HEAD and OPTIONS.",
   "never": "Send immediately after clicking.",
-  "confirm": "Ask for confirmation before sending from Markdown preview."
+  "confirm": "Choose when to confirm before sending or resending a request.",
+  "clearAll": "Clear temporary data",
+  "maskSensitive": "Mask common credentials in the response panel and copied cURL commands. Applies to new requests.",
+  "settings": "Markdown HTTP Runner · HTTP requests",
+  "alwaysLabel": "Always",
+  "writeLabel": "Write requests only",
+  "neverLabel": "Never"
 }

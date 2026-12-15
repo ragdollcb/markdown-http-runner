@@ -4,8 +4,9 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync(require.resolve('../extension'), 'utf8');
 
-function fixture(method = 'GET') {
-  let editor, message, change;
+function fixture(method = 'GET', policy) {
+  let editor, message, change, close, lenses;
+  const commands = new Map();
   const updates = [];
   const calls = [];
   const warnings = [];
@@ -17,10 +18,16 @@ function fixture(method = 'GET') {
   };
   const envs = new Map();
   const api = {
+    EventEmitter: class { fire() {} },
+    Range: class { constructor(line) { this.line = line; } },
+    CodeLens: class { constructor(range, command) { Object.assign(this, { range, command }); } },
+    ThemeIcon: class { constructor(id) { this.id = id; } },
+    languages: { registerCodeLensProvider(_, provider) { lenses = provider; } },
     workspace: {
       isTrusted: true, getWorkspaceFolder: () => undefined, openTextDocument: async () => document,
-      onDidCloseTextDocument() {}, onDidChangeTextDocument(fn) { change = fn; }, asRelativePath: () => 'demo.md',
-      getConfiguration: () => ({ get: (_, fallback) => fallback })
+      onDidChangeConfiguration() {},
+      onDidCloseTextDocument(fn) { close = fn; }, onDidChangeTextDocument(fn) { change = fn; }, asRelativePath: () => 'demo.md',
+      getConfiguration: () => ({ get: (key, fallback) => key === 'confirmRequests' && policy ? policy : fallback })
     },
     window: {
       registerUriHandler() {}, showQuickPick: async items => items,
@@ -28,14 +35,19 @@ function fixture(method = 'GET') {
       showWarningMessage: async message => { warnings.push(message); },
       showErrorMessage: message => errors.push(message)
     },
-    commands: { executeCommand: async (...args) => { calls.push(args); } },
+    commands: {
+      registerCommand: (name, fn) => commands.set(name, fn),
+      executeCommand: async (...args) => { calls.push(args); }
+    },
     env: { uriScheme: 'vscode' }, l10n: { t: text => text }
   };
   const mod = {};
   const modules = {
     vscode: api,
+    './editors': require('../editors'),
     './http': require('../http'),
-    './response': { responseView: () => ({ send: (_, req, template) => calls.push(['request', req, template]) }) },
+    './response': { responseView: () => ({ dispose() {}, send: (_, req, template) => calls.push(['request', req, template]) }) },
+    './privacy': require('../privacy'),
     './environments': { environmentStore: t => ({ ...require('../environments').environmentStore(t), read: async () => envs }) }
   };
   vm.runInNewContext(source, { module: mod, require: name => modules[name] || require(name) });
@@ -50,9 +62,9 @@ function fixture(method = 'GET') {
     return md.renderer.rules.fence([token], 0, {}, { currentDocument: uri });
   }
   const link = { path: new URL(render().match(/href="([^"]+)"/)[1]).pathname };
-  return { api, calls, warnings, errors, document, envs, render, link, updates, message,
+  return { api, calls, warnings, errors, document, envs, render, link, updates, message, commands, lenses,
     change: () => change({ document }), action: path => provider.handleUri({ path }),
-    send: () => provider.handleUri(link) };
+    close: () => close(document), send: () => provider.handleUri(link) };
 }
 
 test('renders a stable opaque link for a supported fence only', () => {
@@ -64,6 +76,72 @@ test('renders a stable opaque link for a supported fence only', () => {
   assert.equal(f.render({ content: '' }), '<pre/>');
   f.api.workspace.isTrusted = false;
   assert.equal(f.render(), '<pre/>');
+});
+
+test('source actions and preview use the same draft and invalidate old actions together', async () => {
+  const f = fixture();
+  const actions = f.lenses.provideCodeLenses(f.document).map(lens => lens.command);
+  assert.deepEqual(actions.map(a => a.title), ['▶ Send Request', '✎ Edit', '◎ Environment']);
+  const [send, edit] = actions;
+  assert.equal('/' + send.arguments[0], f.link.path);
+  await f.commands.get(edit.command)(...edit.arguments);
+  f.message({ id: edit.arguments[0], type: 'change', text: 'GET http://localhost/draft' });
+  await f.action(f.link.path + '/edit');
+  assert.equal(f.updates.findLast(m => m.type === 'load').text, 'GET http://localhost/draft');
+  f.document.getText = () => '';
+  f.change();
+  f.calls.length = 0;
+  await f.commands.get(send.command)(...send.arguments);
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.warnings.length, 1);
+});
+
+test('does not offer actions inside examples, comments, empty or unfinished fences', () => {
+  const f = fixture();
+  const example = f.document.getText();
+  f.document.getText = () => [
+    '````markdown', example, '````', '~~~md', example, '~~~',
+    '<!--', example, '-->', '```http', '', '```', '   ```http', 'GET /', '```',
+    '```REST', 'GET http://localhost/test', '```', '```http', 'GET /'
+  ].join('\r\n');
+  const lenses = f.lenses.provideCodeLenses(f.document);
+  assert.equal(lenses.length, 3);
+  assert.equal(lenses[0].range.line, 21);
+  f.api.workspace.isTrusted = false;
+  assert.equal(f.lenses.provideCodeLenses(f.document).length, 0);
+});
+
+test('rich editor picker targets the active custom tab and sends only the selected request', async () => {
+  const f = fixture();
+  const uri = f.document.uri;
+  const original = f.document.getText();
+  f.document.getText = () => original + '\n' + original.replace('/example', '/second');
+  f.api.window.activeTextEditor = { document: { uri: { scheme: 'file', fsPath: 'wrong.md' } } };
+  f.api.window.tabGroups = { activeTabGroup: { activeTab: { input: { uri } } } };
+  f.api.workspace.openTextDocument = async target => {
+    assert.equal(target, uri);
+    return f.document;
+  };
+  const picker = {
+    onDidAccept(fn) { this.accept = fn; }, onDidTriggerItemButton(fn) { this.item = fn; },
+    onDidTriggerButton(fn) { this.gear = fn; }, onDidHide() {}, show() {}, hide() {}
+  };
+  f.api.window.createQuickPick = () => picker;
+  const list = f.commands.get('markdownHttpRunner.requests');
+  await list();
+  assert.equal(picker.items.length, 2);
+  assert.equal(picker.items[1].description, '#5');
+  assert.equal(f.calls.length, 0);
+  picker.selectedItems = [picker.items[1]];
+  await picker.accept();
+  assert.equal(f.calls[0][1].url.pathname, '/second');
+  await list(uri);
+  const item = picker.items[1];
+  await picker.item({ item, button: item.buttons[1] });
+  assert.equal(f.updates.findLast(m => m.type === 'load').text, 'GET http://localhost/second');
+  f.envs.set('local', {});
+  await picker.gear();
+  assert.match(f.render(), /Environment · local/);
 });
 
 test('targets the exact document and line once while a request is pending', async () => {
@@ -88,8 +166,24 @@ test('rejects changed, untrusted and unknown requests', async () => {
   }
 });
 
+test('default sends writes and drafts immediately, explicit always still prompts', async () => {
+  assert.equal(require('../package.json').contributes.configuration.properties['markdownHttpRunner.confirmRequests'].default, 'never');
+  for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+    const f = fixture(method);
+    await f.send();
+    await f.action(f.link.path + '/edit');
+    await f.message({ type:'send', id:f.link.path.slice(1), text:method + ' http://localhost/draft' });
+    assert.equal(f.calls.filter(c => c[0] === 'request').length, 2);
+    assert.equal(f.warnings.length, 0);
+  }
+  const f = fixture('GET', 'always');
+  await f.send();
+  assert.equal(f.warnings.length, 1);
+  assert.equal(f.calls.length, 0);
+});
+
 test('asks before writes and rechecks the document after confirmation', async () => {
-  const f = fixture('POST');
+  const f = fixture('POST', 'nonReadOnly');
   await f.send();
   assert.equal(f.warnings.length, 1);
   assert.equal(f.calls.length, 0);
@@ -102,6 +196,49 @@ test('asks before writes and rechecks the document after confirmation', async ()
   f.api.window.showWarningMessage = async (_, options, action) => action;
   await f.send();
   assert.equal(f.calls.length, 1);
+});
+
+test('toolbar uses the first request method and only shows environment variable names', async () => {
+  const f = fixture('POST');
+  const html = f.render({map: [5, 10], content: '# example\n// comment\npatch https://localhost/path\n'});
+  assert.match(html, /class="mhr-method">PATCH<\/span>/);
+  assert.equal((html.match(/<a href=/g) || []).length, 3);
+  assert.doesNotMatch(html, /localhost|example/);
+  f.envs.set('stage"test', {base_url:'secret-host',token:'secret-token'});
+  f.api.window.showQuickPick = async (items, options) => {
+    assert.match(items[0].description, /base_url.*token/);
+    assert.doesNotMatch(JSON.stringify(items), /secret/);
+    assert.equal(options.matchOnDescription, true);
+    return items;
+  };
+  await f.action(f.link.path + '/environment');
+  assert.match(f.render(), /data-selected="true" title="Environment · stage&quot;test"/);
+  await f.action(f.link.path + '/edit');
+  const load = f.updates.findLast(m => m.type === 'load');
+  assert.equal(load.send, 'Send draft');
+  assert.equal(load.selected, true);
+  assert.equal(load.busy, false);
+});
+
+test('live draft mappings track shared values, new placeholders, environment switches and clear', async () => {
+  const f = fixture();
+  f.envs.set('$shared', { username: 'shared', unused: 'private' });
+  f.envs.set('dev', { username: 'local' });
+  f.envs.set('stage', { username: 'staging' });
+  await f.action(f.link.path + '/edit');
+  const id = f.updates.findLast(m => m.type === 'load').id;
+  const latest = () => f.updates.findLast(m => m.type === 'mappings').mappings;
+  f.message({ id, type:'change', text:'GET https://example.test/{{username}}/{{username}}' });
+  await f.message({ id, type:'mappings' });
+  assert.equal(latest(), '{{username}} → shared');
+  for (const [name, expected] of [['dev','local'],['stage','staging']]) {
+    f.api.window.showQuickPick = async items => items.filter(item => item.label === name);
+    await f.message({ id, type:'environment' });
+    assert.equal(latest(), '{{username}} → ' + expected);
+  }
+  f.message({ id, type:'change', text:'GET https://example.test' });
+  await f.message({ id, type:'mappings' });
+  assert.equal(latest(), '');
 });
 
 test('selects environments per document and escapes labels', async () => {
@@ -117,8 +254,73 @@ test('selects environments per document and escapes labels', async () => {
   assert.match(f.render(), /&lt;demo&gt;/);
 });
 
-test('rejects an injected fence and a draft changed while confirming', async () => {
+test('closing a document drops selections even when an old picker resolves later', async () => {
   const f = fixture();
+  f.envs.set('prod', {});
+  await f.action(f.link.path + '/environment');
+  assert.match(f.render(), /Environment · prod/);
+  f.api.window.showQuickPick = async items => {
+    f.close();
+    assert.doesNotMatch(f.render(), /prod/);
+    return items;
+  };
+  await f.action(f.link.path + '/environment');
+  assert.doesNotMatch(f.render(), /prod/);
+});
+
+test('clear removes drafts and environment, invalidates pending confirmation and keeps links usable', async () => {
+  const f = fixture('POST', 'nonReadOnly');
+  f.envs.set('prod', {});
+  await f.action(f.link.path + '/environment');
+  await f.action(f.link.path + '/edit');
+  const id = f.updates.find(x => x.type === 'load').id;
+  f.message({ id, type: 'change', text: 'POST http://localhost/draft' });
+  f.api.window.showWarningMessage = async () => {
+    f.commands.get('markdownHttpRunner.clear')();
+    return 'Send Request';
+  };
+  await f.send();
+  assert.ok(!f.calls.some(c => c[0] === 'request'));
+  assert.doesNotMatch(f.render(), /prod/);
+  await f.action(f.link.path + '/edit');
+  assert.equal(f.updates.filter(x => x.type === 'load').at(-1).text, 'POST http://localhost/example');
+});
+
+test('response view batches early events, clears resend and cancels on close', async () => {
+  const messages = [];
+  let receive, close, signal;
+  const api = { l10n: { t: key => key }, ViewColumn: {}, workspace: { isTrusted: true, getConfiguration: () => ({get: () => true}) },
+    window: { createWebviewPanel: () => ({
+      visible: true,
+      onDidDispose(fn) { close = fn; },
+      webview: { onDidReceiveMessage(fn) { receive = fn; }, postMessage(data) { messages.push(data); } }
+    }) } };
+  const view = require('../response').responseView(api, { asAbsolutePath: name => require.resolve('../' + name) });
+  const request = { method: 'GET', url: new URL('http://localhost') };
+  await view.send({ async send(_, __, emit) {
+    for (let i = 0; i < 10000; i++) emit({ chunk: 'x\n' });
+    emit({ chunk: '{"token":"abc' });
+    emit({ chunk: '123"}\n' });
+    return { chunk: 'end', done: true };
+  } }, request, 'template', () => assert.fail('cleared request cannot resend'));
+  receive({ type: 'ready' });
+  assert.equal(messages.length, 2);
+  assert.equal(messages[1].chunk, 'x\n'.repeat(10000) + '{"token":"***"}\nend');
+  const { id } = messages[0];
+  receive({ type: 'clear', id });
+  receive({ type: 'resend', id });
+  const pending = view.send({ send(_, s) {
+    signal = s;
+    return new Promise(resolve => s.addEventListener('abort', () => resolve({ done: true })));
+  } }, request, 'template');
+  close();
+  assert.equal(signal.aborted, true);
+  await pending;
+  assert.equal(messages.length, 3);
+});
+
+test('rejects an injected fence and a draft changed while confirming', async () => {
+  const f = fixture('GET', 'nonReadOnly');
   await f.action(f.link.path + '/edit');
   const id = f.link.path.slice(1);
   f.calls.length = 0;
@@ -133,7 +335,7 @@ test('rejects an injected fence and a draft changed while confirming', async () 
 });
 
 test('draft uses the edited method for confirmation and leaves the source intact', async () => {
-  const f = fixture();
+  const f = fixture('GET', 'nonReadOnly');
   await f.action(f.link.path + '/edit');
   const text = 'POST http://localhost/changed\n\n{"text":"今天行情？"}';
   const event = { id: f.link.path.slice(1), type: 'send', text };
@@ -174,11 +376,32 @@ test('isolates drafts and discards them when source changes', async () => {
   assert.equal(f.calls.length, 0);
 });
 
+test('response hints and connection failures use the active locale', async () => {
+  const zh = require('../l10n/bundle.l10n.zh-cn.json');
+  const messages = [];
+  let receive;
+  const api = { l10n: { t: key => zh[key] }, ViewColumn: {},
+    workspace: { getConfiguration: () => ({get: (_, fallback) => fallback}) },
+    window: { createWebviewPanel: () => ({
+      visible: true, onDidDispose() {},
+      webview: { onDidReceiveMessage(fn) { receive = fn; }, postMessage(data) { messages.push(data); } }
+    }) } };
+  const view = require('../response').responseView(api, { asAbsolutePath: name => require.resolve('../' + name) });
+  for (const [code, expected] of [['ENOTFOUND','无法解析主机名。'], ['ECONNREFUSED','连接被拒绝，请检查地址和端口。'], ['UND_ERR_HEADERS_TIMEOUT','请求超时。']]) {
+    await view.send({ send() { throw Object.assign(new Error('network error'), {code}); } },
+      {method:'GET',url:new URL('http://localhost')}, 'GET http://localhost');
+    receive({type:'ready'});
+    assert.equal(messages.at(-1).error, expected);
+    assert.equal(messages.at(-2).labels.copied, '已复制');
+    assert.equal(messages.at(-2).labels.next, '下一个匹配项');
+  }
+});
+
 test('all 15 locales have complete settings and matching message placeholders', () => {
   const locales = fs.readdirSync('l10n').filter(name => name.startsWith('bundle.l10n.'));
   assert.equal(locales.length, 14);
   const placeholders = text => (text.match(/\{\d+\}/g) || []).sort();
-  const code = [source, ...['http','environments','response'].map(file => fs.readFileSync(require.resolve('../' + file),'utf8'))].join('\n');
+  const code = [source, ...['http','environments','response','editors','privacy'].map(file => fs.readFileSync(require.resolve('../' + file),'utf8'))].join('\n');
   const keys = [...code.matchAll(/(?:\bt\(|const (?:refresh|invalid|unsupported) = )'([^']+)'/g)].map(m => m[1]);
   for (const name of locales) {
     const messages = require('../l10n/' + name);

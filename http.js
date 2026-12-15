@@ -59,12 +59,24 @@ function createTransport() {
   const agent = new Agent({ connections: 1, pipelining: 1, keepAliveTimeout: 60000 });
   async function send({ method, url, headers, body }, signal, onData, t) {
     const started = performance.now();
-    const res = await request(url, {
-      dispatcher: agent, method, headers, body, signal,
-      headersTimeout: 30000, bodyTimeout: 60000
-    });
     const elapsed = () => Math.round((performance.now() - started) * 10) / 10;
-    const head = { status: res.statusCode, reason: STATUS_CODES[res.statusCode], headers: res.headers, firstByte: elapsed() };
+    // 面板串行发送，只有新建连接时 Agent 才会触发 connect。
+    let connect, res;
+    function connected(origin) {
+      if (origin.origin === url.origin) connect = elapsed();
+    }
+    agent.on('connect', connected);
+    try {
+      res = await request(url, {
+        dispatcher: agent, method, headers, body, signal,
+        headersTimeout: 30000, bodyTimeout: 60000
+      });
+    } finally {
+      agent.off('connect', connected);
+    }
+    const head = { status: res.statusCode, reason: STATUS_CODES[res.statusCode], headers: res.headers, connect, firstByte: elapsed() };
+    const mime = String(res.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    let binary = /^(?:(?:image|audio|video|font|model)\/|application\/(?:octet-stream|pdf|zip|gzip|x-(?:rar|7z|tar|gzip|bzip)|wasm|vnd\.(?:ms-|openxmlformats)))/.test(mime) && !mime.endsWith('+xml');
     const stream = /^text\/event-stream\b/i.test(res.headers['content-type']);
     const decoder = new StringDecoder('utf8');
     const encoding = res.headers['content-encoding']?.toLowerCase();
@@ -80,6 +92,11 @@ function createTransport() {
         for await (const chunk of source) {
           bytes += chunk.length;
           if (bytes > 16 * 1024 * 1024) throw Error(t('Response exceeds 16 MiB.'));
+          if (!binary && !stream && /[\x00-\x08\x0e-\x1f]/.test(chunk.toString('latin1', 0, 512))) {
+            binary = true;
+            pending = '';
+          }
+          if (binary) continue;
           pending += decoder.write(chunk);
           if (!stream || timer) continue;
           // 合并密集事件，稀疏事件也须及时展示，不能一直等到下一个数据块。
@@ -96,7 +113,7 @@ function createTransport() {
     } else {
       await consume(res.body);
     }
-    return { ...head, bytes, elapsed: elapsed(), chunk: pending + decoder.end(), done: true };
+    return { ...head, bytes, elapsed: elapsed(), binary, mime, chunk: binary ? '' : pending + decoder.end(), done: true };
   }
   return { send, dispose() { void agent.destroy(); } };
 }

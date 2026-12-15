@@ -19,53 +19,169 @@ strong { font-size:1.2em; color:var(--vscode-textLink-foreground) }
 #metrics { color:var(--vscode-descriptionForeground); font-variant-numeric:tabular-nums }
 nav { border-bottom:1px solid var(--vscode-panel-border) }
 nav button[aria-pressed=true] { color:var(--vscode-textLink-foreground); box-shadow:inset 0 -2px var(--vscode-focusBorder) }
-#copy { margin-left:auto }
+#masked { color:var(--vscode-descriptionForeground); font-size:.9em }
+#tools { padding:5px 12px; display:flex; align-items:center; gap:4px; flex-wrap:wrap }
+#find[aria-invalid=true] { outline:1px solid var(--vscode-errorForeground) }
+#tools input { background:var(--vscode-input-background);color:var(--vscode-input-foreground);border:1px solid var(--vscode-input-border,transparent);padding:4px;min-width:60px;flex:1 }
+#tools input:focus { outline:1px solid var(--vscode-focusBorder) }
+#pages { white-space:nowrap }
+.fold { font:inherit; color:var(--vscode-textLink-foreground); padding:0; vertical-align:baseline }
+mark { background:var(--vscode-editor-findMatchHighlightBackground,#785800);color:inherit;outline:1px solid var(--vscode-focusBorder) }
+button:disabled { opacity:.5;cursor:default }
 pre { flex:1; margin:0; padding:8px 16px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:var(--vscode-editor-font-size)/1.35 var(--vscode-editor-font-family) }
 .key { color:var(--vscode-textLink-foreground) }
 .literal { color:var(--vscode-debugTokenExpression-number) }
+#bindings { margin:0; padding:6px 16px; max-height:25vh; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--vscode-textLink-foreground); background:var(--vscode-textCodeBlock-background); font:12px/1.6 var(--vscode-editor-font-family,monospace); user-select:text }
+#template[aria-pressed=true] { background:var(--vscode-toolbar-activeBackground); color:var(--vscode-textLink-foreground) }
 </style>
 </head>
 <body>
-<header><b id="method"></b><span id="origin"></span><button id="clear"></button><button id="action"></button></header>
+<header><b id="method"></b><span id="origin"></span><span id="masked"></span><button id="clear"></button><button id="clearAll" hidden></button><button id="action"></button></header>
 <section><strong id="status" role="status"></strong><span id="metrics"></span></section>
-<nav><button id="body"></button><button id="headers"></button><button id="request"></button><button id="copy"></button></nav>
+<nav><button id="body"></button><button id="headers"></button><button id="request"></button><button id="copy"></button><button id="copyCurl"></button></nav>
+<div id="tools"><input type="search" id="find" maxlength="1024"><button id="back">↑</button><button id="next">↓</button><span id="pages" hidden><button id="prev">◀</button><span id="page"></span><button id="more">▶</button></span></div>
+<div hidden id="bindings" tabindex="0"></div>
 <pre tabindex="0"></pre>
 <script nonce="__NONCE__">
 const api = acquireVsCodeApi();
 const el = id => document.getElementById(id);
 const output = document.querySelector('pre');
 const tabs = ['body','headers','request'];
-let id, labels, done, tab, values;
+let id, labels, done, tab = 'body', values = {body:'',headers:'',request:''}, curl = '';
+const size = 65536;
+let page = 0, hit = -1, query = '';
+const find = el('find');
+const toggle = document.createElement('button');
+toggle.id = 'template';
+toggle.hidden = true;
+el('tools').prepend(toggle);
+let resolved = '', template = '';
+toggle.onclick = () => {
+  const showTemplate = toggle.getAttribute('aria-pressed') !== 'true';
+  toggle.setAttribute('aria-pressed', String(showTemplate));
+  values.request = showTemplate ? template : resolved;
+  resetSearch();
+  display();
+};
+
+function pages() {
+  const total = Math.max(1, Math.ceil(values[tab].length / size));
+  el('pages').hidden = total === 1;
+  el('page').textContent = (page + 1) + ' / ' + total;
+  el('prev').disabled = page === 0;
+  el('more').disabled = page + 1 >= total;
+}
+
+function boundary(text, index) {
+  return index > 0 && /[\udc00-\udfff]/.test(text.charAt(index)) ? index - 1 : index;
+}
 
 function display() {
+  toggle.hidden = tab !== 'request' || template === resolved;
+  el('bindings').hidden = tab !== 'request' || !el('bindings').textContent;
   for (const key of tabs) el(key).setAttribute('aria-pressed',key === tab);
-  output.textContent = values[tab];
+  const text = values[tab];
+  const start = boundary(text, page * size);
+  const end = boundary(text, (page + 1) * size);
+  pages();
   output.scrollTop = 0;
+  if (hit >= start && hit < end && query) {
+    const mark = document.createElement('mark');
+    mark.textContent = text.slice(hit, hit + query.length);
+    output.replaceChildren(text.slice(start,hit), mark, text.slice(hit + query.length,end));
+    mark.scrollIntoView({block:'center'});
+    return;
+  }
+  output.textContent = text.slice(start,end);
+  if (done && tab === 'body' && !query && text.length <= size) formatJSON(text);
 }
+
+function resetSearch() {
+  hit = -1;
+  query = find.value = '';
+  find.removeAttribute('aria-invalid');
+  el('next').textContent = '↓';
+  if (labels) el('next').title = labels.next;
+  page = 0;
+}
+function search(direction) {
+  const text = values[tab];
+  query = find.value;
+  if (!query) resetSearch();
+  else {
+    if (direction < 0) {
+      hit = hit > 0 ? text.lastIndexOf(query, hit - 1) : -1;
+      if (hit < 0) hit = text.lastIndexOf(query);
+    } else {
+      hit = text.indexOf(query, direction && hit >= 0 ? hit + query.length : 0);
+      if (hit < 0) hit = text.indexOf(query);
+    }
+    find.setAttribute('aria-invalid', String(hit < 0));
+    el('next').textContent = hit < 0 ? '∅' : '↓';
+    el('next').title = hit < 0 ? labels.noMatch : labels.next;
+    if (hit >= 0) {
+      page = Math.floor(hit / size);
+      if (hit === boundary(text, (page + 1) * size)) page++;
+    }
+  }
+  display();
+}
+find.oninput = () => search(0);
+el('back').onclick = () => search(-1);
+el('next').onclick = () => search(1);
+el('prev').onclick = () => { page--; display(); };
+el('more').onclick = () => { page++; display(); };
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+    e.preventDefault(); find.focus(); find.select();
+  } else if (e.target === find && e.key === 'Enter') search(e.shiftKey ? -1 : 1);
+  else if (e.key === 'Escape') { resetSearch(); display(); }
+});
 
 // 只对小响应排版，保持数字和字符串的原始字面量，避免长整型 ID 精度损失。
 function formatJSON(text) {
-  if (text.length > 131072 || !/^\s*[\[{]/.test(text)) return;
+  if (!/^\s*[\[{]/.test(text)) return;
   try { JSON.parse(text); } catch { return; }
   const fragment = document.createDocumentFragment();
-  let depth = 0;
+  const parents = [];
+  let parent = fragment;
+  let depth = 0, tokens = 0;
   const newline = () => '\n' + '  '.repeat(depth);
   for (const token of text.matchAll(/"(?:\\.|[^"\\])*"|[^\s,{}[\]":]+|[,:{}[\]]/g)) {
+    // 短小但密集的数组也可能生成数万个高亮节点，超出预算保留原文。
+    if (++tokens > 8192) return;
     const value = token[0];
     if (value === '{' || value === '[') {
       if (++depth > 80) return;
-      fragment.append(value + newline());
+      const toggle = document.createElement('button');
+      const children = document.createElement('span');
+      toggle.className = 'fold';
+      toggle.title = labels.fold;
+      toggle.setAttribute('aria-label',labels.fold);
+      toggle.textContent = '▾' + value;
+      toggle.setAttribute('aria-expanded','true');
+      toggle.onclick = () => {
+        children.hidden = !children.hidden;
+        toggle.textContent = children.hidden ? '▸' + value + '…' : '▾' + value;
+        toggle.setAttribute('aria-expanded', String(!children.hidden));
+      };
+      parent.append(toggle,children);
+      parents.push(parent);
+      parent = children;
+      parent.append(newline());
     } else if (value === '}' || value === ']') {
       depth--;
-      fragment.append(newline() + value);
-    } else if (value === ',') fragment.append(',' + newline());
-    else if (value === ':') fragment.append(': ');
+      parent.append(newline());
+      parent = parents.pop();
+      parent.append(value);
+    } else if (value === ',') parent.append(',' + newline());
+    else if (value === ':') parent.append(': ');
     else {
       const span = document.createElement('span');
       span.textContent = value;
       if (!value.startsWith('"')) span.className = 'literal';
       else if (/^\s*:/.test(text.slice(token.index + value.length, token.index + value.length + 32))) span.className = 'key';
-      fragment.append(span);
+      parent.append(span);
     }
   }
   output.replaceChildren(fragment);
@@ -73,18 +189,30 @@ function formatJSON(text) {
 
 for (const key of tabs) el(key).onclick = () => {
   tab = key;
+  resetSearch();
   display();
-  if (done && tab === 'body') formatJSON(values.body);
 };
-el('copy').onclick = async () => {
-  await navigator.clipboard.writeText(values[tab]);
-  el('copy').textContent = '✓';
-  setTimeout(() => { el('copy').textContent = labels.copy; },1100);
+for (const key of ['copy','copyCurl']) el(key).onclick = async () => {
+  if (!id) return;
+  try {
+    await navigator.clipboard.writeText(key === 'copy' ? values[tab] : curl);
+    el(key).textContent = labels.copied;
+  } catch {
+    el(key).textContent = labels.copyFailed;
+  }
+  setTimeout(() => { el(key).textContent = labels[key]; },1100);
 };
+el('clearAll').onclick = () => api.postMessage({id,type:'clearAll'});
 el('action').onclick = () => api.postMessage({id,type:done?'resend':'cancel'});
 el('clear').onclick = () => {
   api.postMessage({id,type:'clear'});
   id = undefined;
+  curl = '';
+  resolved = template = el('bindings').textContent = '';
+  resetSearch();
+  el('masked').textContent = el('metrics').title = '';
+  el('copyCurl').disabled = el('copy').disabled = true;
+  el('clearAll').hidden = true;
   values = {body:'',headers:'',request:''};
   for (const key of ['method','origin','status','metrics']) el(key).textContent = '';
   el('action').hidden = el('clear').hidden = true;
@@ -94,9 +222,27 @@ window.onmessage = ({data}) => {
   if (data.labels) {
     ({id,labels} = data);
     tab = 'body';
+    curl = data.curl;
+    resetSearch();
+    el('copyCurl').disabled = el('copy').disabled = false;
+    el('clearAll').hidden = false;
+    el('masked').textContent = data.masked ? labels.masked : '';
+    find.placeholder = labels.find;
+    for (const key of ['back','next','prev','more']) {
+      el(key).title = labels[key];
+      el(key).setAttribute('aria-label',labels[key]);
+    }
+    el('metrics').title = labels.firstByte + ' (TTFB)';
+    find.setAttribute('aria-label',labels.find);
     done = false;
-    values = {body:'',headers:'',request:data.template};
-    for (const key of [...tabs,'copy','clear']) el(key).textContent = labels[key];
+    el('bindings').textContent = data.mappings;
+    el('bindings').scrollTop = 0;
+    resolved = data.resolved;
+    template = data.template;
+    toggle.textContent = labels.template;
+    toggle.setAttribute('aria-pressed', 'false');
+    values = {body:'',headers:'',request:resolved};
+    for (const key of [...tabs,'copy','copyCurl','clear','clearAll']) el(key).textContent = labels[key];
     el('method').textContent = data.method;
     el('origin').textContent = data.origin;
     el('status').textContent = labels.waiting;
@@ -117,13 +263,24 @@ window.onmessage = ({data}) => {
     el('status').textContent = ['HTTP', data.status, data.reason].join(' ');
     el('status').className = data.status >= 400 ? 'error' : 'ok';
     el('metrics').textContent = data.elapsed + ' ms  ·  ' + data.bytes.toLocaleString() + ' B';
-    el('metrics').title = 'TTFB ≈ ' + data.firstByte + ' ms';
+    const connection = data.connect == null ? labels.reused : data.connect + ' ms';
+    const download = Math.max(0, data.elapsed - data.firstByte).toFixed(1);
+    el('metrics').textContent += '  ·  ' + labels.connect + ' ' + connection + '  ·  TTFB ≈ ' + data.firstByte + ' ms  ·  ' + labels.download + ' ' + download + ' ms';
     values.headers = Object.entries(data.headers).map(([k,v]) => k + ': ' + v).join('\n');
-    values.body += data.chunk;
-    if (tab === 'headers') output.textContent = values.headers;
-    if (tab === 'body') output.append(data.chunk);
-    if (done && tab === 'body') requestAnimationFrame(() => {
-      if (data.id === id && tab === 'body') formatJSON(values.body);
+    const previous = values.body.length;
+    values.body += data.binary ? labels.binary + ' · ' + (data.mime || '—') : data.chunk;
+    if (tab === 'headers' || (tab === 'body' && data.binary)) display();
+    else if (tab === 'body' && values.body.length >= size) {
+      pages();
+      if (previous < (page + 1) * size) display();
+    } else if (tab === 'body' && data.chunk) {
+      // 合并零碎的 SSE 文本，同时避免反复复制整个响应。
+      const tail = output.lastChild;
+      if (tail?.nodeType === 3 && tail.length < 16384) tail.appendData(data.chunk);
+      else output.append(data.chunk);
+    }
+    if (done && tab === 'body' && values.body.length < size) requestAnimationFrame(() => {
+      if (data.id === id && tab === 'body' && !query) formatJSON(values.body);
     });
   }
   if (done) {

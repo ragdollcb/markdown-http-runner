@@ -4,5 +4,11 @@
   "always": "Potwierdzaj każde żądanie.",
   "nonReadOnly": "Potwierdzaj poza GET, HEAD i OPTIONS.",
   "never": "Wyślij po kliknięciu.",
-  "confirm": "Pytaj o potwierdzenie przed wysłaniem z podglądu Markdown."
+  "confirm": "Wybierz, kiedy potwierdzać wysłanie lub ponowienie żądania.",
+  "clearAll": "Wyczyść dane tymczasowe",
+  "maskSensitive": "Ukrywaj typowe dane logowania w odpowiedzi i kopiowanych poleceniach cURL od następnego żądania.",
+  "settings": "Markdown HTTP Runner · Żądania HTTP",
+  "alwaysLabel": "Zawsze",
+  "writeLabel": "Tylko zapis",
+  "neverLabel": "Nigdy"
 }

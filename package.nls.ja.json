@@ -4,5 +4,11 @@
   "always": "毎回確認します。",
   "nonReadOnly": "GET、HEAD、OPTIONS 以外は確認します。",
   "never": "クリックですぐに送信します。",
-  "confirm": "Markdown プレビューから送信する前に確認します。"
+  "confirm": "リクエストの送信・再送時に確認する条件を選びます。",
+  "clearAll": "一時データを消去",
+  "maskSensitive": "次のリクエストから、応答パネルとコピーする cURL の一般的な認証情報を隠します。",
+  "settings": "Markdown HTTP Runner · HTTP リクエスト",
+  "alwaysLabel": "常に確認",
+  "writeLabel": "書き込み時のみ確認",
+  "neverLabel": "確認しない"
 }

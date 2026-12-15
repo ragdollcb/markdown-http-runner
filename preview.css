@@ -1,28 +1,107 @@
+/* 与下方的 HTTP 代码块共享一个轮廓。颜色跟随 VS Code 主题。 */
 .mhr-actions {
+  --mhr-line: var(--vscode-contrastBorder, var(--vscode-panel-border, #80808055));
+  --mhr-code: var(--vscode-textCodeBlock-background, var(--vscode-editor-background));
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
-  margin-bottom: 6px;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 7px 10px;
+  background: var(--mhr-code);
+  border: 1px solid var(--mhr-line);
+  border-radius: 7px 7px 0 0;
+  box-sizing: border-box;
 }
-body .mhr-actions a {
+body .mhr-actions + pre {
+  margin-top: 0;
+  border: 1px solid var(--vscode-contrastBorder, var(--vscode-panel-border, #80808055));
+  border-top: 0;
+  border-radius: 0 0 7px 7px;
+}
+body .mhr-actions :is(a,button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 29px;
   padding: 4px 10px;
-  border-radius: 5px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
   color: var(--vscode-foreground);
-  font: 500 13px/20px var(--vscode-font-family);
+  font: 500 13px/19px var(--vscode-font-family, system-ui);
   text-decoration: none;
+  cursor: pointer;
 }
-body .mhr-actions a:hover { background: var(--vscode-toolbar-hoverBackground); }
-body .mhr-actions a:first-child {
-  background: var(--vscode-button-background);
-  color: var(--vscode-button-foreground);
+body .mhr-actions [hidden] { display: none }
+body .mhr-actions :is(a,button):hover { background: var(--vscode-toolbar-hoverBackground) }
+body .mhr-actions .mhr-send {
+  background: var(--vscode-button-background, #0078d4);
+  color: var(--vscode-button-foreground, white);
+  border-color: var(--vscode-button-border, transparent);
   font-weight: 600;
 }
-body .mhr-actions a:first-child:hover { background: var(--vscode-button-hoverBackground); }
-.mhr-actions a:first-child::before { content: "▶  "; font-size: 10px; }
-.mhr-actions a:nth-child(2)::before { content: "✎  "; }
-.mhr-actions a:last-child::before { content: "⚙  "; }
-.mhr-actions a:focus-visible { outline: 2px solid var(--vscode-focusBorder); }
+body .mhr-actions .mhr-send:hover { background: var(--vscode-button-hoverBackground, #026ec1) }
+.mhr-send::before {
+  content: "";
+  border: 5px solid transparent;
+  border-left: 8px solid currentColor;
+  border-right: 0;
+}
+.mhr-method {
+  border-left: 1px solid #ffffff66;
+  border-color: color-mix(in srgb, currentColor 38%, transparent);
+  padding-left: 8px;
+  font: 600 11px/15px var(--vscode-editor-font-family, monospace);
+  letter-spacing: .03em;
+}
+.mhr-edit::before {
+  content: "";
+  width: 5px;
+  height: 15px;
+  background: linear-gradient(currentColor 2px, transparent 2px 3px, currentColor 3px);
+  clip-path: polygon(0 0,100% 0,100% 80%,50% 100%,0 80%);
+  transform: rotate(43deg);
+  margin: 0 3px;
+}
+body .mhr-actions .mhr-env {
+  margin-left: auto;
+  border-color: var(--mhr-line);
+  background: var(--vscode-editor-background);
+}
+.mhr-env span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.mhr-env::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  opacity: .75;
+}
+.mhr-env[data-selected=true]::before {
+  opacity: 1;
+  color: var(--vscode-testing-iconPassed, var(--vscode-textLink-foreground));
+  background: currentColor;
+}
+.mhr-env::after {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+body .mhr-actions :is(a,button):focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 1px }
+@media (max-width: 430px) {
+  .mhr-actions { padding: 6px; gap: 4px }
+  body .mhr-actions :is(a,button) { padding-inline: 7px }
+  body .mhr-actions .mhr-env { margin-left: 0 }
+}
 
 /* 兼容旧本地原型的两种加载顺序，只隐藏同一块旁的旧链接。 */
 .mhr-actions + a.httpyac-send[href*="://xiaozhuo-local.markdown-httpyac-send/"],

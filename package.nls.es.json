@@ -4,5 +4,11 @@
   "always": "Confirmar cada solicitud.",
   "nonReadOnly": "Confirmar salvo para GET, HEAD y OPTIONS.",
   "never": "Enviar al hacer clic.",
-  "confirm": "Pedir confirmación antes de enviar desde la vista previa de Markdown."
+  "confirm": "Elige cuándo confirmar el envío o reenvío de una solicitud.",
+  "clearAll": "Borrar datos temporales",
+  "maskSensitive": "Ocultar credenciales habituales en la respuesta y los comandos cURL copiados a partir de la próxima solicitud.",
+  "settings": "Markdown HTTP Runner · Solicitudes HTTP",
+  "alwaysLabel": "Siempre",
+  "writeLabel": "Solo escritura",
+  "neverLabel": "Nunca"
 }

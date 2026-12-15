@@ -4,5 +4,11 @@
   "always": "모든 요청을 확인합니다.",
   "nonReadOnly": "GET, HEAD, OPTIONS 외에는 확인합니다.",
   "never": "클릭하면 바로 보냅니다.",
-  "confirm": "Markdown 미리 보기에서 보내기 전에 확인합니다."
+  "confirm": "요청 전송 및 재전송 시 확인할 조건을 선택하세요.",
+  "clearAll": "임시 데이터 삭제",
+  "maskSensitive": "다음 요청부터 응답 패널과 복사한 cURL 명령의 일반적인 인증 정보를 숨깁니다.",
+  "settings": "Markdown HTTP Runner · HTTP 요청",
+  "alwaysLabel": "항상 확인",
+  "writeLabel": "쓰기 요청만 확인",
+  "neverLabel": "확인 안 함"
 }

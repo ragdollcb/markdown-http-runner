@@ -1,5 +1,6 @@
 const { randomUUID } = require('node:crypto');
 const { readFileSync } = require('node:fs');
+const { maskText, maskHeaders, curl, maskingEnabled, requestDetails } = require('./privacy');
 
 function responseView(vscode, context) {
   const t = vscode.l10n.t;
@@ -7,12 +8,26 @@ function responseView(vscode, context) {
   const labels = {
     body: t('Body'), headers: t('Headers'), request: t('HTTP request'),
     copy: t('Copy'), cancel: t('Cancel'), send: t('Send Request'),
-    clear: t('Clear'), waiting: t('Sending…'), cancelled: t('Cancelled')
+    clear: t('Clear'), waiting: t('Sending…'), cancelled: t('Cancelled'),
+    binary: t('Binary response'), connect: t('Connect'), reused: t('Reused'),
+    download: t('Download'), find: t('Find'), masked: t('Masked'), copyCurl: t('Copy as cURL'),
+    clearAll: t('Clear temporary data'), template: t('Template'),
+    back: t('Previous match'), next: t('Next match'), prev: t('Previous page'), more: t('Next page'),
+    copied: t('Copied'), copyFailed: t('Copy failed'), noMatch: t('No matches'),
+    fold: t('Expand or collapse'), firstByte: t('Time to first byte')
   };
 
   function post(message) {
     if (ready) panel.webview.postMessage(message);
-    else active.queue.push(message);
+    else {
+      // 面板初始化期间合并流式更新，避免每个事件都保留一份响应头。
+      const last = active.queue.at(-1);
+      if (last?.chunk !== undefined && message.chunk !== undefined) {
+        message.chunk = last.chunk + message.chunk;
+        active.queue.pop();
+      }
+      active.queue.push(message);
+    }
   }
 
   function open() {
@@ -37,6 +52,7 @@ function responseView(vscode, context) {
         return;
       }
       if (message.id !== active.id) return;
+      if (message.type === 'clearAll') return vscode.commands.executeCommand('markdownHttpRunner.clear');
       if (message.type === 'cancel') active.controller.abort();
       if (message.type === 'clear' && active.done) active = undefined;
       if (message.type === 'resend' && active.done && vscode.workspace.isTrusted) active.resend();
@@ -44,27 +60,45 @@ function responseView(vscode, context) {
     web.html = readFileSync(context.asAbsolutePath('response.html'), 'utf8').replaceAll('__NONCE__', randomUUID());
   }
 
-  async function send(transport, request, template, resend) {
+  async function send(transport, request, template, resend, values = {}) {
     if (active && !active.done) {
       vscode.window.showWarningMessage(t('A request is running. Cancel it first.'));
       return;
     }
     const controller = new AbortController();
+    const hide = maskingEnabled(vscode);
     const job = { id: randomUUID(), queue: [], controller, resend };
     active = job;
+    let tail = '';
     const emit = data => {
-      if (active === job) post({ ...data, id: job.id });
+      if (active !== job) return;
+      if (hide && data.headers) data.headers = maskHeaders(data.headers);
+      if (hide && data.chunk !== undefined) {
+        // SSE 的字段可能跨网络包，等到完整行再脱敏。
+        const text = tail + data.chunk;
+        const end = data.done ? text.length : text.lastIndexOf('\n') + 1;
+        tail = text.slice(end);
+        if (!end && !data.done) return;
+        data.chunk = maskText(text.slice(0, end));
+      }
+      post({ ...data, id: job.id });
     };
     try {
       open();
-      emit({ labels, template, method: request.method, origin: request.url.origin });
+      emit({ labels, ...requestDetails(template, values, hide, t), masked: hide,
+        template: hide ? maskText(template) : template,
+        curl: curl(request, hide), method: request.method, origin: request.url.origin });
       emit(await transport.send(request, controller.signal, emit, t));
     } catch (error) {
       if (active !== job) return;
       const code = error.cause?.code || error.code;
-      const message = controller.signal.aborted ? labels.cancelled :
-        code ? t('Request failed: {0}', code) : error.message;
-      if (panel) emit({ error: message, done: true });
+      let message = error.message;
+      if (controller.signal.aborted) message = labels.cancelled;
+      else if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') message = t('Cannot resolve the host name.');
+      else if (code === 'ECONNREFUSED') message = t('Connection refused. Check the address and port.');
+      else if (code === 'ETIMEDOUT' || code?.endsWith('_TIMEOUT')) message = t('Request timed out.');
+      else if (code) message = t('Request failed: {0}', code);
+      if (panel) emit({ error: hide ? maskText(message) : message, done: true });
       else vscode.window.showErrorMessage(message);
     } finally {
       job.done = true;

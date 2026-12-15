@@ -4,5 +4,11 @@
   "always": "每次傳送前確認。",
   "nonReadOnly": "除了 GET、HEAD 和 OPTIONS 以外皆須確認。",
   "never": "按一下立即傳送。",
-  "confirm": "從 Markdown 預覽傳送要求前詢問是否確認。"
+  "confirm": "選擇傳送或重新傳送請求時是否需要確認。",
+  "clearAll": "清除暫存資料",
+  "maskSensitive": "在回應面板和複製的 cURL 中隱藏常見憑證。下次傳送生效。",
+  "settings": "Markdown HTTP Runner · HTTP 請求",
+  "alwaysLabel": "每次確認",
+  "writeLabel": "僅寫入時確認",
+  "neverLabel": "直接傳送"
 }

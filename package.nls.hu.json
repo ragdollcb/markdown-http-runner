@@ -4,5 +4,11 @@
   "always": "Minden kérés megerősítése.",
   "nonReadOnly": "Megerősítés a GET, HEAD és OPTIONS kivételével.",
   "never": "Küldés azonnal kattintáskor.",
-  "confirm": "Megerősítés kérése a Markdown-előnézetből való küldés előtt."
+  "confirm": "Mikor kell megerősíteni a kérések küldését vagy újraküldését?",
+  "clearAll": "Ideiglenes adatok törlése",
+  "maskSensitive": "A szokásos hitelesítő adatok elrejtése a válaszban és a másolt cURL-parancsokban a következő kéréstől.",
+  "settings": "Markdown HTTP Runner · HTTP-kérések",
+  "alwaysLabel": "Mindig",
+  "writeLabel": "Csak íráskor",
+  "neverLabel": "Soha"
 }

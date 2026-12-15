@@ -4,5 +4,11 @@
   "always": "每次发送前确认。",
   "nonReadOnly": "除 GET、HEAD 和 OPTIONS 外均需确认。",
   "never": "点击后立即发送。",
-  "confirm": "从 Markdown 预览发送请求前要求确认。"
+  "confirm": "选择发送或重发请求时是否需要确认。",
+  "clearAll": "清除临时数据",
+  "maskSensitive": "在响应面板和复制的 cURL 中隐藏常见凭据。下次发送生效。",
+  "settings": "Markdown HTTP Runner · HTTP 请求",
+  "alwaysLabel": "每次确认",
+  "writeLabel": "仅写入时确认",
+  "neverLabel": "直接发送"
 }

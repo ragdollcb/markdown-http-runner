@@ -4,5 +4,11 @@
   "always": "Her isteği onayla.",
   "nonReadOnly": "GET, HEAD ve OPTIONS dışındaki yöntemleri onayla.",
   "never": "Tıklayınca hemen gönder.",
-  "confirm": "Markdown önizlemesinden göndermeden önce onay iste."
+  "confirm": "İsteklerin gönderilmesi veya yeniden gönderilmesi için ne zaman onay isteneceğini seçin.",
+  "clearAll": "Geçici verileri temizle",
+  "maskSensitive": "Sonraki istekten itibaren yanıtlarda ve kopyalanan cURL komutlarında yaygın kimlik bilgilerini gizle.",
+  "settings": "Markdown HTTP Runner · HTTP istekleri",
+  "alwaysLabel": "Her zaman",
+  "writeLabel": "Yalnızca yazma",
+  "neverLabel": "Hiçbir zaman"
 }

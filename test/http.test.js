@@ -69,10 +69,27 @@ test('sends UTF-8 JSON, query and headers, reuses a socket and never caches resp
   const a = await send(text);
   const b = await send(text);
   assert.equal(a.status, 201);
+  assert.ok(a.connect >= 0 && a.connect <= a.firstByte && a.firstByte <= a.elapsed);
+  assert.equal(b.connect, undefined);
   assert.equal(a.chunk, '{"id":1}');
   assert.equal(b.chunk, '{"id":2}');
   assert.deepEqual(rows[0].slice(0, 4), ['POST', '/search?x=1&y=2', 'abc123', '{"name":"小卓"}']);
   assert.equal(rows[0][4], rows[1][4]);
+});
+
+test('binary responses keep metadata without decoding bytes, including gzip and missing MIME', async ctx => {
+  const send = await fixture(ctx, (req, res) => {
+    if (req.url === '/png') res.setHeader('Content-Type', 'image/png');
+    if (req.url === '/zip') res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Encoding', 'gzip');
+    res.end(gzipSync(req.url === '/raw' ? 'a\0b' : 'abc'));
+  });
+  for (const path of ['raw','png','zip']) {
+    const result = await send('GET {{base_url}}/' + path);
+    assert.equal(result.binary, true);
+    assert.equal(result.chunk, '');
+    assert.equal(result.bytes, 3);
+  }
 });
 
 test('decodes compressed responses and preserves non-success statuses', async ctx => {
@@ -87,6 +104,17 @@ test('decodes compressed responses and preserves non-success statuses', async ct
     assert.equal(result.chunk, '未找到');
     assert.equal(result.bytes, 9);
   }
+});
+
+test('rejects oversized decompressed bodies and releases the connection for another request', async ctx => {
+  const compressed = gzipSync(Buffer.alloc(16 * 1024 * 1024 + 1, 97));
+  const send = await fixture(ctx, (req, res) => {
+    if (req.url === '/next') return res.end('ok');
+    res.writeHead(200, { 'Content-Encoding': 'gzip' });
+    res.end(compressed);
+  });
+  await assert.rejects(send('GET {{base_url}}/large'), /16 MiB/);
+  assert.equal((await send('GET {{base_url}}/next')).chunk, 'ok');
 });
 
 test('streams SSE before completion and cancels without blocking the next request', async ctx => {
