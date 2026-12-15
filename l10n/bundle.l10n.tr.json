@@ -1,0 +1,14 @@
+{
+  "Environment": "Ortam",
+  "Click Edit in a Markdown preview.": "Markdown önizlemesinde Düzenle’ye tıklayın.",
+  "Send Request": "İstek gönder",
+  "Reset": "Sıfırla",
+  "HTTP request": "HTTP isteği",
+  "Edit": "Düzenle",
+  "Preview out of date. Refresh the preview and try again.": "Önizleme güncel değil. Yenileyip tekrar deneyin.",
+  "Could not load httpYac. Enable or update the httpYac extension.": "httpYac yüklenemedi. Uzantıyı etkinleştirin veya güncelleyin.",
+  "Use one enabled HTTP request per code block.": "Her kod bloğunda tek bir etkin HTTP isteği kullanın.",
+  "Request failed. Check the selected environment and the httpYac output.": "İstek başarısız. Ortamı ve httpYac çıktısını kontrol edin.",
+  "Send {0} request from {1}, line {2}?": "{1} dosyasının {2}. satırındaki {0} isteği gönderilsin mi?",
+  "Refresh Preview": "Önizlemeyi yenile"
+}

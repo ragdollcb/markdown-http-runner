@@ -1,0 +1,14 @@
+{
+  "Environment": "Prostředí",
+  "Click Edit in a Markdown preview.": "V náhledu Markdown klikněte na Upravit.",
+  "Send Request": "Odeslat požadavek",
+  "Reset": "Obnovit",
+  "HTTP request": "Požadavek HTTP",
+  "Edit": "Upravit",
+  "Preview out of date. Refresh the preview and try again.": "Náhled je zastaralý. Obnovte ho a zkuste to znovu.",
+  "Could not load httpYac. Enable or update the httpYac extension.": "Nelze načíst httpYac. Povolte nebo aktualizujte rozšíření.",
+  "Use one enabled HTTP request per code block.": "V každém bloku kódu použijte jeden aktivní požadavek HTTP.",
+  "Request failed. Check the selected environment and the httpYac output.": "Požadavek se nezdařil. Zkontrolujte prostředí a výstup httpYac.",
+  "Send {0} request from {1}, line {2}?": "Odeslat požadavek {0} ze souboru {1}, řádek {2}?",
+  "Refresh Preview": "Obnovit náhled"
+}

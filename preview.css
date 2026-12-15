@@ -1,15 +1,31 @@
-.markdown-body a.httpyac-send, .github-markdown-body a.httpyac-send {
-  display: inline-flex;
+.mhr-actions {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  margin: 0 0 6px;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+body .mhr-actions a {
   padding: 4px 10px;
   border-radius: 5px;
-  background: var(--vscode-button-background);
-  color: var(--vscode-button-foreground);
-  font: 600 13px/20px var(--vscode-font-family);
+  color: var(--vscode-foreground);
+  font: 500 13px/20px var(--vscode-font-family);
   text-decoration: none;
 }
-a.httpyac-send::before { content: "▶"; font-size: 10px; }
-body a.httpyac-send:hover { background: var(--vscode-button-hoverBackground); }
-body a.httpyac-send:focus-visible { outline: 2px solid var(--vscode-focusBorder); }
+body .mhr-actions a:hover { background: var(--vscode-toolbar-hoverBackground); }
+body .mhr-actions a:first-child {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  font-weight: 600;
+}
+body .mhr-actions a:first-child:hover { background: var(--vscode-button-hoverBackground); }
+.mhr-actions a:first-child::before { content: "▶  "; font-size: 10px; }
+.mhr-actions a:nth-child(2)::before { content: "✎  "; }
+.mhr-actions a:last-child::before { content: "⚙  "; }
+.mhr-actions a:focus-visible { outline: 2px solid var(--vscode-focusBorder); }
+
+/* 兼容旧本地原型的两种加载顺序，只隐藏同一块旁的旧链接。 */
+.mhr-actions + a.httpyac-send[href*="://xiaozhuo-local.markdown-httpyac-send/"],
+a.httpyac-send[href*="://xiaozhuo-local.markdown-httpyac-send/"]:has(+ .mhr-actions) {
+  display: none !important;
+}

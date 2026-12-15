@@ -1,0 +1,8 @@
+{
+  "description": "Modifica e invia richieste HTTP dall’anteprima Markdown (.md), cambia ambiente httpYac e testa le API REST.",
+  "panel": "Richieste HTTP",
+  "always": "Conferma ogni richiesta.",
+  "nonReadOnly": "Conferma tranne per GET, HEAD e OPTIONS.",
+  "never": "Invia subito al clic.",
+  "confirm": "Chiedi conferma prima di inviare dall’anteprima Markdown."
+}

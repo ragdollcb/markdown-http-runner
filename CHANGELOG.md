@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- Switch httpYac environments from Markdown previews.
+- Edit and send temporary requests in the HTTP Requests panel.
+- Hide duplicate buttons from the legacy local extension and support fences on the first line.
+- Localize the UI and settings in 15 languages and improve Marketplace search metadata.
+
 ## 0.1.0
 
 - Send HTTP requests from built-in Markdown previews through httpYac.

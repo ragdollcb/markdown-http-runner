@@ -1,0 +1,8 @@
+{
+  "description": "Markdown (.md) プレビューで HTTP リクエストを編集・送信し、httpYac 環境を切り替えて REST API をテストできます。",
+  "panel": "HTTP リクエスト",
+  "always": "毎回確認します。",
+  "nonReadOnly": "GET、HEAD、OPTIONS 以外は確認します。",
+  "never": "クリックですぐに送信します。",
+  "confirm": "Markdown プレビューから送信する前に確認します。"
+}

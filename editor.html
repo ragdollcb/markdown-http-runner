@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-__NONCE__'; script-src 'nonce-__NONCE__'">
+<style nonce="__NONCE__">
+body { height:100vh; display:flex; flex-direction:column; padding:0 12px; box-sizing:border-box; }
+header { display:flex; align-items:center; gap:6px; padding:6px 0; flex-wrap:wrap }
+#title { flex:1; min-width:90px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--vscode-descriptionForeground) }
+.dirty::before { content:"● "; color:var(--vscode-textLink-foreground) }
+button { font:inherit; border:0; border-radius:4px; padding:4px 10px; color:inherit; background:transparent; cursor:pointer }
+button:hover { background:var(--vscode-toolbar-hoverBackground) }
+#send { color:var(--vscode-button-foreground); background:var(--vscode-button-background) }
+#send:hover { background:var(--vscode-button-hoverBackground) }
+button:disabled { opacity:.55; cursor:default }
+textarea { flex:1; resize:none; min-height:0; margin-bottom:8px; padding:8px 12px; border:1px solid var(--vscode-panel-border); background:var(--vscode-editor-background); color:var(--vscode-editor-foreground); font:var(--vscode-editor-font-size)/1.5 var(--vscode-editor-font-family); }
+button:focus-visible,textarea:focus { outline:1px solid var(--vscode-focusBorder) }
+</style>
+</head>
+<body>
+<header><span id="title"></span><button hidden id="env"></button><button hidden id="reset"></button><button hidden id="send"></button></header>
+<textarea hidden spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
+<script nonce="__NONCE__">
+const api = acquireVsCodeApi();
+const field = document.querySelector('textarea');
+const title = document.querySelector('#title');
+const env = document.querySelector('#env');
+const send = document.querySelector('#send');
+const reset = document.querySelector('#reset');
+let id, original;
+function change() {
+  reset.disabled = field.value === original;
+  title.classList.toggle('dirty', !reset.disabled);
+  api.postMessage({type:'change', id, text:field.value});
+}
+field.oninput = change;
+reset.onclick = () => { field.value = original; change(); field.focus(); };
+env.onclick = () => api.postMessage({type:'environment', id});
+send.onclick = () => api.postMessage({type:'send', id, text:field.value});
+field.onkeydown = event => {
+  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.isComposing) {
+    event.preventDefault();
+    if (!event.repeat) send.click();
+  }
+};
+window.addEventListener('message', ({data}) => {
+  if (data.type === 'load') {
+    id = data.id;
+    original = data.original ?? '';
+    title.textContent = title.title = data.title;
+    field.value = data.text ?? '';
+    field.setAttribute('aria-label', data.editor);
+    env.hidden = reset.hidden = send.hidden = field.hidden = !id;
+    reset.textContent = '↺ ' + data.reset;
+    send.textContent = '▶ ' + data.send;
+    send.title = data.send + ' (Ctrl / ⌘ + Enter)';
+    reset.disabled = field.value === original;
+    title.classList.toggle('dirty', !reset.disabled);
+    if (id) field.focus();
+  }
+  if (data.id !== id) return;
+  if (data.label) env.textContent = '⚙ ' + data.label;
+  if (typeof data.busy === 'boolean') env.disabled = send.disabled = data.busy;
+});
+api.postMessage({type:'ready'});
+</script>
+</body>
+</html>

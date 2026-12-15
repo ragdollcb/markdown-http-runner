@@ -1,0 +1,14 @@
+{
+  "Environment": "Окружение",
+  "Click Edit in a Markdown preview.": "Нажмите «Изменить» в предпросмотре Markdown.",
+  "Send Request": "Отправить запрос",
+  "Reset": "Сбросить",
+  "HTTP request": "HTTP-запрос",
+  "Edit": "Изменить",
+  "Preview out of date. Refresh the preview and try again.": "Предпросмотр устарел. Обновите его и повторите попытку.",
+  "Could not load httpYac. Enable or update the httpYac extension.": "Не удалось загрузить httpYac. Включите или обновите расширение.",
+  "Use one enabled HTTP request per code block.": "В блоке кода должен быть один активный HTTP-запрос.",
+  "Request failed. Check the selected environment and the httpYac output.": "Ошибка запроса. Проверьте окружение и вывод httpYac.",
+  "Send {0} request from {1}, line {2}?": "Отправить запрос {0} из {1}, строка {2}?",
+  "Refresh Preview": "Обновить предпросмотр"
+}

@@ -1,6 +1,22 @@
 # Markdown HTTP Runner
 
-在 VS Code 内置 Markdown 预览里点击 **▶ Send Request**，直接发送文档里的请求。环境变量、脚本和响应展示沿用 [httpYac](https://marketplace.visualstudio.com/items?itemName=anweber.vscode-httpyac) 的配置。只打开预览也能使用。
+直接在 VS Code 内置 Markdown（.md）预览中测试 REST API。演示时可以改参数、切环境、重复发送，保留文档原文。
+
+![上方预览显示原文，下方 HTTP 请求面板临时修改了 JSON 查询内容](assets/editor.png)
+
+- 代码块上方的 **发送请求** 始终发送原文。
+- 点击 **编辑** 打开底部面板，修改请求方法、URL、请求头或正文。按 `Ctrl+Enter`（macOS 为 `Cmd+Enter`）或点击面板里的 **发送请求** 发送草稿。点击 **还原** 恢复原文。
+- 点击 **环境** 选择当前文档的 [httpYac](https://marketplace.visualstudio.com/items?itemName=anweber.vscode-httpyac) 环境，工具栏显示已选环境名。
+
+每个代码块单独保留内存草稿。关闭文档、移动代码块所在行或修改原代码块会清除对应草稿。变量、脚本和响应展示沿用 httpYac 配置。
+
+## 安装
+
+```sh
+code --install-extension monstercat.markdown-http-runner
+```
+
+界面跟随 VS Code 显示语言，支持英语、简体中文、繁体中文、日语、韩语、德语、法语、西班牙语、意大利语、巴西葡萄牙语、俄语、土耳其语、波兰语、捷克语和匈牙利语。httpYac 自带的选择窗口使用其自身文案。
 
 ![在 Markdown 预览中发送 GET 请求，右侧显示 httpYac 返回的 JSON](assets/response.png)
 
@@ -15,7 +31,7 @@ Accept: application/json
 ```
 
 3. 按 `Ctrl+Shift+V` 打开预览，macOS 使用 `Cmd+Shift+V`。选择内置的 **Markdown Preview**。富文本 Markdown Editor 和第三方独立预览器不支持此按钮。
-4. 点击代码块上方的 **Send Request**。若 VS Code 询问是否打开扩展链接，请核对目标为 `monstercat.markdown-http-runner`。响应会在 httpYac 配置的视图里展示。
+4. 点击代码块上方的 **发送请求**。若 VS Code 询问是否打开扩展链接，请核对目标为 `monstercat.markdown-http-runner`。响应会在 httpYac 配置的视图里展示。
 
 ![左侧为 Markdown 源码，右侧预览为每个 HTTP 代码块显示独立的发送按钮](assets/preview.png)
 
@@ -27,7 +43,7 @@ Accept: application/json
 { "local": { "base_url": "http://127.0.0.1:8000" } }
 ```
 
-在源码编辑器执行 **httpYac: Select Environment**，选择 `local`。私有环境文件应排除在版本控制之外。
+在预览中点击 **环境**，选择 `local`。私有环境文件应排除在版本控制之外。
 
 ## 发送规则
 

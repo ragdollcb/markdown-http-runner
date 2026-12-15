@@ -1,0 +1,8 @@
+{
+  "description": "Run HTTP requests directly from Markdown (.md) previews. Edit requests, switch httpYac environments and test REST APIs without leaving your docs.",
+  "panel": "HTTP Requests",
+  "always": "Confirm every request.",
+  "nonReadOnly": "Confirm methods other than GET, HEAD and OPTIONS.",
+  "never": "Send immediately after clicking.",
+  "confirm": "Ask for confirmation before sending from Markdown preview."
+}

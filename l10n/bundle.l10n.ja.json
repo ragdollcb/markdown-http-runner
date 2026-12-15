@@ -1,0 +1,14 @@
+{
+  "Environment": "環境",
+  "Click Edit in a Markdown preview.": "Markdown プレビューで「編集」をクリックしてください。",
+  "Send Request": "リクエストを送信",
+  "Reset": "元に戻す",
+  "HTTP request": "HTTP リクエスト",
+  "Edit": "編集",
+  "Preview out of date. Refresh the preview and try again.": "プレビューを更新して再試行してください。",
+  "Could not load httpYac. Enable or update the httpYac extension.": "httpYac を読み込めません。拡張機能を有効化または更新してください。",
+  "Use one enabled HTTP request per code block.": "各コードブロックで HTTP リクエストを 1 つだけ有効にしてください。",
+  "Request failed. Check the selected environment and the httpYac output.": "送信できません。選択した環境と httpYac 出力を確認してください。",
+  "Send {0} request from {1}, line {2}?": "{1} の {2} 行目の {0} リクエストを送信しますか？",
+  "Refresh Preview": "プレビューを更新"
+}

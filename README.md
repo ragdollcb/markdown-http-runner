@@ -1,10 +1,24 @@
 # Markdown HTTP Runner
 
-Send a request directly from the built-in VS Code Markdown preview. Each supported code block gets a **▶ Send Request** link. [httpYac](https://marketplace.visualstudio.com/items?itemName=anweber.vscode-httpyac) resolves variables, runs request scripts and displays the response.
+Run HTTP requests from VS Code’s built-in Markdown (.md) preview. Test a REST API during a demo, change a parameter and send again without editing your docs.
 
 [简体中文](https://github.com/ragdollcb/markdown-http-runner/blob/main/README.zh-CN.md) · [Report an issue](https://github.com/ragdollcb/markdown-http-runner/issues)
 
-![Send a GET from the Markdown preview and see the JSON response in httpYac](assets/response.png)
+![Markdown preview above the HTTP Requests panel with a modified JSON query](assets/editor.png)
+
+- **Send Request** above a code block runs the original example.
+- **Edit** opens the HTTP Requests panel. Change the method, URL, headers or body. Press Ctrl+Enter (Cmd+Enter on macOS) or click **Send Request** in the panel to run the draft. **Reset** restores the example.
+- **Environment** opens the [httpYac](https://marketplace.visualstudio.com/items?itemName=anweber.vscode-httpyac) picker for this document. The toolbar shows selected names.
+
+Each block has its own in-memory draft. Closing the document, moving the block to another line or changing the original block clears its draft. Requests use httpYac’s variables, scripts and response viewer.
+
+## Install
+
+```sh
+code --install-extension monstercat.markdown-http-runner
+```
+
+The extension follows VS Code’s display language. English, Simplified and Traditional Chinese, Japanese, Korean, German, French, Spanish, Italian, Brazilian Portuguese, Russian, Turkish, Polish, Czech and Hungarian are supported. The httpYac picker uses its own labels.
 
 ## Try it
 
@@ -21,11 +35,11 @@ Accept: application/json
 
 The response appears in your configured httpYac view. The source editor can stay closed. This extension targets the built-in preview. Markdown Editor and separate third-party preview engines use different renderers.
 
-![Markdown source beside the rendered preview with a Send Request button for each HTTP block](assets/preview.png)
+![Send a GET from the Markdown preview and see the JSON response in httpYac](assets/response.png)
 
 ## Reuse an environment
 
-For `GET {{base_url}}/health`, put this in a local `http-client.private.env.json` next to the Markdown file and run **httpYac: Select Environment** from the source editor. Choose `local`.
+For `GET {{base_url}}/health`, put this in a local `http-client.private.env.json` next to the Markdown file. Click **Environment** in the preview and choose `local`.
 
 ```json
 { "local": { "base_url": "http://127.0.0.1:8000" } }

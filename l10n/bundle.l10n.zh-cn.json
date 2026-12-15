@@ -1,9 +1,14 @@
 {
+  "Environment": "环境",
+  "Click Edit in a Markdown preview.": "请在 Markdown 预览中点击“编辑”。",
+  "Send Request": "发送请求",
+  "Reset": "还原",
+  "HTTP request": "HTTP 请求内容",
+  "Edit": "编辑",
   "Preview out of date. Refresh the preview and try again.": "预览已过期，请刷新预览后重试。",
   "Could not load httpYac. Enable or update the httpYac extension.": "无法加载 httpYac，请启用或更新该扩展。",
   "Use one enabled HTTP request per code block.": "每个代码块内请保留一条启用的 HTTP 请求。",
   "Request failed. Check the selected environment and the httpYac output.": "发送失败，请检查当前环境和 httpYac 输出。",
-  "Send Request": "发送请求",
   "Send {0} request from {1}, line {2}?": "确定发送 {1} 第 {2} 行的 {0} 请求吗？",
   "Refresh Preview": "刷新预览"
 }

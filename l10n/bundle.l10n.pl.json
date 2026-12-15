@@ -1,0 +1,14 @@
+{
+  "Environment": "Środowisko",
+  "Click Edit in a Markdown preview.": "Kliknij Edytuj w podglądzie Markdown.",
+  "Send Request": "Wyślij żądanie",
+  "Reset": "Przywróć",
+  "HTTP request": "Żądanie HTTP",
+  "Edit": "Edytuj",
+  "Preview out of date. Refresh the preview and try again.": "Podgląd jest nieaktualny. Odśwież go i spróbuj ponownie.",
+  "Could not load httpYac. Enable or update the httpYac extension.": "Nie można załadować httpYac. Włącz lub zaktualizuj rozszerzenie.",
+  "Use one enabled HTTP request per code block.": "Użyj jednego aktywnego żądania HTTP na blok kodu.",
+  "Request failed. Check the selected environment and the httpYac output.": "Błąd żądania. Sprawdź środowisko i dane wyjściowe httpYac.",
+  "Send {0} request from {1}, line {2}?": "Wysłać żądanie {0} z {1}, wiersz {2}?",
+  "Refresh Preview": "Odśwież podgląd"
+}

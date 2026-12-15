@@ -1,0 +1,14 @@
+{
+  "Environment": "Környezet",
+  "Click Edit in a Markdown preview.": "Kattintson a Szerkesztés gombra a Markdown-előnézetben.",
+  "Send Request": "Kérés küldése",
+  "Reset": "Visszaállítás",
+  "HTTP request": "HTTP-kérés",
+  "Edit": "Szerkesztés",
+  "Preview out of date. Refresh the preview and try again.": "Az előnézet elavult. Frissítse, majd próbálja újra.",
+  "Could not load httpYac. Enable or update the httpYac extension.": "A httpYac nem tölthető be. Engedélyezze vagy frissítse a bővítményt.",
+  "Use one enabled HTTP request per code block.": "Kódblokkonként egy aktív HTTP-kérést használjon.",
+  "Request failed. Check the selected environment and the httpYac output.": "Sikertelen kérés. Ellenőrizze a környezetet és a httpYac kimenetét.",
+  "Send {0} request from {1}, line {2}?": "Elküldi a(z) {0} kérést innen: {1}, {2}. sor?",
+  "Refresh Preview": "Előnézet frissítése"
+}

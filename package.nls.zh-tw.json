@@ -1,0 +1,8 @@
+{
+  "description": "從 Markdown（.md）預覽直接傳送 HTTP 要求，編輯要求、切換 httpYac 環境並測試 REST API。",
+  "panel": "HTTP 要求",
+  "always": "每次傳送前確認。",
+  "nonReadOnly": "除了 GET、HEAD 和 OPTIONS 以外皆須確認。",
+  "never": "按一下立即傳送。",
+  "confirm": "從 Markdown 預覽傳送要求前詢問是否確認。"
+}

@@ -1,23 +1,25 @@
 {
   "name": "markdown-http-runner",
   "publisher": "monstercat",
-  "displayName": "Markdown HTTP Runner",
+  "displayName": "Markdown HTTP Runner — MD HTTP Client",
   "icon": "assets/icon.png",
   "galleryBanner": {
     "color": "#10294f",
     "theme": "dark"
   },
-  "version": "0.1.0",
-  "description": "Send HTTP requests from VS Code’s built-in Markdown preview using httpYac and your existing environments.",
+  "version": "0.2.0",
+  "description": "%description%",
   "categories": [
+    "Testing",
     "Other"
   ],
   "keywords": [
-    "markdown",
-    "httpyac",
-    "REST",
-    "preview",
-    "API"
+    "md", "http", "md http", "markdown", "markdown http", "markdown preview",
+    "http runner", "http client", "http request", "httpyac", "rest", "rest client",
+    "rest api", "api", "api testing", "api client", "api documentation",
+    "send request", "request", "preview", "接口测试", "接口文档", "发送请求",
+    "markdown api", "markdown rest", "restclient", "api test", "api tester",
+    "接口调试", "前后端联调"
   ],
   "engines": {
     "vscode": "^1.90.0"
@@ -38,6 +40,16 @@
     }
   },
   "contributes": {
+    "viewsContainers": {
+      "panel": [
+        { "id": "markdownHttpRunner", "title": "%panel%", "icon": "assets/icon.svg" }
+      ]
+    },
+    "views": {
+      "markdownHttpRunner": [
+        { "id": "markdownHttpRunner.editor", "name": "%panel%", "type": "webview" }
+      ]
+    },
     "markdown.markdownItPlugins": true,
     "markdown.previewStyles": [
       "./preview.css"
@@ -54,12 +66,12 @@
           ],
           "default": "nonReadOnly",
           "enumDescriptions": [
-            "Confirm every request.",
-            "Confirm methods other than GET, HEAD and OPTIONS.",
-            "Send immediately after clicking."
+            "%always%",
+            "%nonReadOnly%",
+            "%never%"
           ],
           "scope": "application",
-          "description": "Ask for confirmation before sending from Markdown preview."
+          "description": "%confirm%"
         }
       }
     }

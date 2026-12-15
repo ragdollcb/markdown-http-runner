@@ -2,6 +2,9 @@
 !extension.js
 !preview.css
 !package.json
+!package.nls*.json
+!editor.html
+!assets/icon.svg
 !README.md
 !README.zh-CN.md
 !CHANGELOG.md
@@ -9,4 +12,5 @@
 !l10n/*.json
 !assets/icon.png
 !assets/preview.png
+!assets/editor.png
 !assets/response.png

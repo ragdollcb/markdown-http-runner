@@ -1,0 +1,14 @@
+{
+  "Environment": "環境",
+  "Click Edit in a Markdown preview.": "請在 Markdown 預覽中按一下「編輯」。",
+  "Send Request": "傳送要求",
+  "Reset": "還原",
+  "HTTP request": "HTTP 要求內容",
+  "Edit": "編輯",
+  "Preview out of date. Refresh the preview and try again.": "預覽已過期，請重新整理後再試。",
+  "Could not load httpYac. Enable or update the httpYac extension.": "無法載入 httpYac，請啟用或更新該擴充功能。",
+  "Use one enabled HTTP request per code block.": "每個程式碼區塊請保留一個已啟用的 HTTP 要求。",
+  "Request failed. Check the selected environment and the httpYac output.": "傳送失敗，請檢查所選環境和 httpYac 輸出。",
+  "Send {0} request from {1}, line {2}?": "要傳送 {1} 第 {2} 行的 {0} 要求嗎？",
+  "Refresh Preview": "重新整理預覽"
+}
