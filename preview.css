@@ -1,0 +1,15 @@
+.markdown-body a.httpyac-send, .github-markdown-body a.httpyac-send {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  padding: 4px 10px;
+  border-radius: 5px;
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  font: 600 13px/20px var(--vscode-font-family);
+  text-decoration: none;
+}
+a.httpyac-send::before { content: "▶"; font-size: 10px; }
+body a.httpyac-send:hover { background: var(--vscode-button-hoverBackground); }
+body a.httpyac-send:focus-visible { outline: 2px solid var(--vscode-focusBorder); }

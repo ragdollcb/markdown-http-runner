@@ -1,0 +1,84 @@
+{
+  "name": "markdown-http-runner",
+  "publisher": "monstercat",
+  "displayName": "Markdown HTTP Runner",
+  "icon": "assets/icon.png",
+  "galleryBanner": {
+    "color": "#10294f",
+    "theme": "dark"
+  },
+  "version": "0.1.0",
+  "description": "Send HTTP requests from VS Code’s built-in Markdown preview using httpYac and your existing environments.",
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "markdown",
+    "httpyac",
+    "REST",
+    "preview",
+    "API"
+  ],
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "main": "./extension.js",
+  "activationEvents": [
+    "onUri"
+  ],
+  "extensionDependencies": [
+    "anweber.vscode-httpyac"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "markdown.markdownItPlugins": true,
+    "markdown.previewStyles": [
+      "./preview.css"
+    ],
+    "configuration": {
+      "title": "Markdown HTTP Runner",
+      "properties": {
+        "markdownHttpRunner.confirmRequests": {
+          "type": "string",
+          "enum": [
+            "always",
+            "nonReadOnly",
+            "never"
+          ],
+          "default": "nonReadOnly",
+          "enumDescriptions": [
+            "Confirm every request.",
+            "Confirm methods other than GET, HEAD and OPTIONS.",
+            "Send immediately after clicking."
+          ],
+          "scope": "application",
+          "description": "Ask for confirmation before sending from Markdown preview."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "test": "node --test test/runner.test.js",
+    "package": "vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "4.1.1"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ragdollcb/markdown-http-runner.git"
+  },
+  "homepage": "https://github.com/ragdollcb/markdown-http-runner#readme",
+  "bugs": {
+    "url": "https://github.com/ragdollcb/markdown-http-runner/issues"
+  },
+  "l10n": "./l10n"
+}

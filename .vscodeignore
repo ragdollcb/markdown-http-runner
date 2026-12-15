@@ -1,0 +1,12 @@
+**/*
+!extension.js
+!preview.css
+!package.json
+!README.md
+!README.zh-CN.md
+!CHANGELOG.md
+!LICENSE
+!l10n/*.json
+!assets/icon.png
+!assets/preview.png
+!assets/response.png
