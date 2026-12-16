@@ -62,5 +62,14 @@
   "No parameters found.": "Nem találhatók paraméterek.",
   "Parameters": "Paraméterek",
   "Request fields": "Kérés mezői",
-  "Cannot save environment file: {0}": "A környezeti fájl nem menthető: {0}"
+  "Cannot save environment file: {0}": "A környezeti fájl nem menthető: {0}",
+  "Pin response": "Válasz rögzítése",
+  "Unpin response": "Rögzítés feloldása",
+  "Missing variables": "Hiányzó változók",
+  "Save and send": "Mentés és küldés",
+  "Send once": "Egyszeri küldés",
+  "Close a pinned response first (limit 5).": "Előbb zárjon be egy rögzített választ (maximum 5).",
+  "Saved": "Mentve",
+  "Default": "Alapérték",
+  "Set as default": "Beállítás alapértelmezettként"
 }

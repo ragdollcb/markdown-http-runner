@@ -62,5 +62,14 @@
   "No parameters found.": "找不到可設定的參數。",
   "Parameters": "參數",
   "Request fields": "請求欄位",
-  "Cannot save environment file: {0}": "無法儲存環境檔案，請檢查檔案是否已變更或唯讀：{0}"
+  "Cannot save environment file: {0}": "無法儲存環境檔案，請檢查檔案是否已變更或唯讀：{0}",
+  "Pin response": "釘選回應",
+  "Unpin response": "取消釘選",
+  "Missing variables": "未定義變數",
+  "Save and send": "儲存並傳送",
+  "Send once": "僅傳送一次",
+  "Close a pinned response first (limit 5).": "最多釘選 5 個回應，請先關閉或取消釘選一個。",
+  "Saved": "已儲存",
+  "Default": "預設",
+  "Set as default": "設為預設值"
 }

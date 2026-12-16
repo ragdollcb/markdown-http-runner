@@ -62,5 +62,14 @@
   "No parameters found.": "Nebyly nalezeny žádné parametry.",
   "Parameters": "Parametry",
   "Request fields": "Vstupní pole",
-  "Cannot save environment file: {0}": "Soubor prostředí nelze uložit: {0}"
+  "Cannot save environment file: {0}": "Soubor prostředí nelze uložit: {0}",
+  "Pin response": "Připnout odpověď",
+  "Unpin response": "Odepnout odpověď",
+  "Missing variables": "Chybějící proměnné",
+  "Save and send": "Uložit a odeslat",
+  "Send once": "Odeslat jednou",
+  "Close a pinned response first (limit 5).": "Nejprve zavřete připnutou odpověď (limit 5).",
+  "Saved": "Uloženo",
+  "Default": "Výchozí",
+  "Set as default": "Nastavit jako výchozí"
 }

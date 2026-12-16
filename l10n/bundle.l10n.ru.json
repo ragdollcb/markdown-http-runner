@@ -62,5 +62,14 @@
   "No parameters found.": "Параметры не найдены.",
   "Parameters": "Параметры",
   "Request fields": "Поля запроса",
-  "Cannot save environment file: {0}": "Не удалось сохранить файл окружения: {0}"
+  "Cannot save environment file: {0}": "Не удалось сохранить файл окружения: {0}",
+  "Pin response": "Закрепить ответ",
+  "Unpin response": "Открепить ответ",
+  "Missing variables": "Неопределённые переменные",
+  "Save and send": "Сохранить и отправить",
+  "Send once": "Отправить один раз",
+  "Close a pinned response first (limit 5).": "Сначала закройте закреплённый ответ (не более 5).",
+  "Saved": "Сохранено",
+  "Default": "По умолчанию",
+  "Set as default": "Сделать значением по умолчанию"
 }

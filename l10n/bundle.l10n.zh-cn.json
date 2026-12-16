@@ -62,5 +62,14 @@
   "No parameters found.": "未找到可设置的参数。",
   "Parameters": "参数",
   "Request fields": "入参说明",
-  "Cannot save environment file: {0}": "无法保存环境文件，请检查文件是否已更改或只读：{0}"
+  "Cannot save environment file: {0}": "无法保存环境文件，请检查文件是否已更改或只读：{0}",
+  "Pin response": "固定响应",
+  "Unpin response": "取消固定",
+  "Missing variables": "未定义变量",
+  "Save and send": "保存并发送",
+  "Send once": "仅本次发送",
+  "Close a pinned response first (limit 5).": "最多固定 5 个响应，请先关闭或取消固定一个。",
+  "Saved": "已保存",
+  "Default": "默认",
+  "Set as default": "设为默认值"
 }

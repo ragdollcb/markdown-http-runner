@@ -21,7 +21,7 @@ test('public, private and shared preset lists merge by key and never become requ
   const store = environmentStore(s=>s);
   const envs = store.preview({fsPath:path.join(dir,'demo.md')},dir);
   assert.deepEqual({...store.presets(envs,['dev','other'])},
-    {city:['private'],enabled:[true,false],page:[3],bad:['ok']});
+    {city:['home','private'],enabled:[true,false],page:[3],bad:['ok']});
   assert.deepEqual({...store.values(envs,['dev'])},{city:'home'});
 });
 
@@ -61,10 +61,14 @@ test('both READMEs contain a working table demo and a parseable environment exam
     assert.deepEqual(hints.input.find(f=>f.key === 'city').choices,['Paris','Tokyo']);
     const [,json,template] = md.match(/\x60{3}json\n([^\x60]*?\$presets[^\x60]*?)\n\x60{3}\n\n\x60{3}http\n([^\x60]+)\n\x60{3}/);
     const {local} = JSON.parse(json);
-    const expanded = expandDraft(template,local,false);
-    const request = parseRequest(template,local,x=>x);
+    const store = environmentStore(s=>s);
+    const envs = new Map([['local',local]]);
+    const values = store.values(envs,['local']);
+    const expanded = expandDraft(template,values,false);
+    const request = parseRequest(template,values,x=>x);
+    assert.equal(JSON.parse(request.body).username,'demo');
     assert.equal(request.url.pathname,'/search');
-    assert.equal(Object.keys(relevantPresets(local.$presets,[expanded],[])).length,6);
+    assert.equal(Object.keys(relevantPresets(store.presets(envs,['local']),[expanded],[])).length,6);
   }
 });
 
@@ -97,4 +101,31 @@ test('new presets work without existing files and survive reopening', async t =>
   await store.save(target,['1','3'],()=>true);
   assert.deepEqual(fs.readdirSync(dir),['http-client.private.env.json']);
   assert.deepEqual(store.presets(store.preview(uri),[])['query.page'],['1','3']);
+});
+
+test('built-in media types merge with configured and documented choices without duplicates', () => {
+  const {parameterInfo} = require('../presets');
+  const p = {kind:'header', key:'content-TYPE'};
+  const result = parameterInfo(p,[{key:p.key,choices:['application/json','text/csv']}],{[p.key]:['text/html','application/json']});
+  assert.deepEqual(result.choices.slice(0,3),['text/html','application/json','text/csv']);
+  assert.ok(result.choices.includes('text/plain'));
+  assert.equal(result.choices.filter(v=>v==='application/json').length,1);
+});
+
+test('variable lists use index zero, honor overrides and keep legacy choices', () => {
+  const store = environmentStore(s=>s);
+  const envs = new Map([['$shared',{username:'alice',$presets:{username:['bob','alice']}}],
+    ['dev',{username:['carol','tom'], count:[0,1], enabled:[false,true], empty:[]}],
+    ['prod',{username:'admin'}]]);
+  assert.deepEqual(store.presets(envs,[]).username,['alice','bob']);
+  const vars = store.values(envs,['dev']);
+  assert.deepEqual({...vars},{username:'carol',count:0,enabled:false});
+  assert.deepEqual(store.presets(envs,['dev']).username,['carol','tom']);
+  assert.equal(store.values(envs,['dev','prod']).username,'admin');
+  const source = 'GET https://example.test/?user={{username}}&n={{count}}';
+  assert.equal(parseRequest(source,vars,x=>x).url.search,'?user=carol&n=0');
+  const snapshot = expandDraft(source,vars,false);
+  const config = relevantPresets(store.presets(envs,['dev']),[snapshot],[]);
+  assert.deepEqual(config.username,['carol','tom']);
+  assert.ok(!Object.hasOwn(config,'enabled'));
 });

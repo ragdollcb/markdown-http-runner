@@ -62,5 +62,14 @@
   "No parameters found.": "Aucun paramètre trouvé.",
   "Parameters": "Paramètres",
   "Request fields": "Champs de la requête",
-  "Cannot save environment file: {0}": "Impossible d’enregistrer le fichier d’environnement : {0}"
+  "Cannot save environment file: {0}": "Impossible d’enregistrer le fichier d’environnement : {0}",
+  "Pin response": "Épingler la réponse",
+  "Unpin response": "Détacher la réponse",
+  "Missing variables": "Variables manquantes",
+  "Save and send": "Enregistrer et envoyer",
+  "Send once": "Envoyer une fois",
+  "Close a pinned response first (limit 5).": "Fermez une réponse épinglée (limite de 5).",
+  "Saved": "Enregistré",
+  "Default": "Par défaut",
+  "Set as default": "Définir par défaut"
 }

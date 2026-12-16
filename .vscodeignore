@@ -4,11 +4,13 @@
 !THIRD_PARTY_NOTICES.txt
 !preview.css
 !draft.js
+!completion.js
 !presets.js
 !preview.js
 !package.json
 !package.nls*.json
 !editor.html
+!parameters.html
 !assets/icon.svg
 !README.md
 !README.zh-CN.md

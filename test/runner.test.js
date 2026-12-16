@@ -46,7 +46,7 @@ function fixture(method = 'GET', policy, directory) {
     vscode: api,
     './editors': require('../editors'),
     './http': require('../http'),
-    './response': { responseView: () => ({ dispose() {}, send: (_, req, template) => calls.push(['request', req, template]) }) },
+    './response': { responseView: () => ({ dispose() {}, missing: (...args) => calls.push(['missing',...args]), send: (_, req, template) => calls.push(['request', req, template]) }) },
     './privacy': require('../privacy'),
     './fields': require('../fields'),
     './presets': require('../presets'),
@@ -301,19 +301,31 @@ test('variable and preset changes persist in the selected environment without ch
   await f.action(f.link.path + '/edit');
   assert.equal(latest().text, 'GET https://example.test/default?page=7');
   assert.doesNotMatch(JSON.stringify(latest()), /private/);
-  f.api.window.showQuickPick = async items => items.find(item => item.name === 'username');
-  f.api.window.showInputBox = async () => 'demo';
-  await f.message({ id, type:'variables' });
+  let receive;
+  const messages = [];
+  f.api.ViewColumn = {Beside:2};
+  f.api.window.createWebviewPanel = () => ({
+    onDidDispose(){}, dispose(){}, webview:{
+      postMessage(data){ messages.push(data); }, onDidReceiveMessage(cb){ receive = cb; }
+    }
+  });
+  await f.message({id,type:'variables'});
+  await receive({type:'ready'});
+  const index = name => messages[0].rows.findIndex(row => row.name === name);
+  assert.equal(messages[0].rows.filter(row => row.name === 'username').length,1);
+  assert.deepEqual([...messages[0].rows[index('username')].list],['default']);
+  await receive({type:'save',index:index('username'),value:['demo','guest','alice']});
+  assert.equal(messages.at(-1).saved,index('username'));
   assert.equal(latest().text, 'GET https://example.test/demo?page=7');
   const saved = JSON.parse(fs.readFileSync(file,'utf8'));
   assert.equal(saved.$shared.username, 'shared');
-  assert.equal(saved.first.username, 'demo');
-  f.api.window.showQuickPick = async items => items.find(item => item.name === 'query.page');
-  f.api.window.showInputBox = async () => '15';
-  await f.message({id,type:'variables'});
+  assert.deepEqual(saved.first.username, ['demo','guest','alice']);
+  await receive({type:'save',index:index('query.page'),value:['15','15']});
+  assert.equal(messages.at(-1).saved,index('query.page'));
   const store = require('../environments').environmentStore(s=>s);
   const reopened = await store.read(f.document.uri);
-  assert.equal(reopened.get('first').username,'demo');
+  assert.equal(store.values(reopened,['first']).username,'demo');
+  assert.deepEqual(store.presets(reopened,['first']).username,['demo','guest','alice']);
   assert.deepEqual(reopened.get('first').$presets['query.page'], ['15']);
   assert.equal(saved.first.$presets,undefined);
   assert.deepEqual(f.warnings,[]);
@@ -505,4 +517,60 @@ test('preview shows escaped input comments and keeps output descriptions separat
   assert.match(html, /Request fields · 1/);
   assert.match(html, /&lt;img&gt;页码/);
   assert.doesNotMatch(html, /<img>|会话编号/);
+});
+
+test('missing variables are collected once, sent once or saved to a private environment together', async t => {
+  const path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'mhr-'));
+  t.after(() => fs.rmSync(dir,{recursive:true,force:true}));
+  const f = fixture('GET',undefined,dir);
+  const content = 'GET {{url}}?q={{name}}&other={{name}}\n';
+  f.document.getText = () => '```http\n' + content + '```';
+  const link = new URL(f.render({content}).match(/href="([^"]+)"/)[1]).pathname;
+  await f.action(link);
+  assert.equal(f.calls.length,1);
+  const [type,keys,,fill] = f.calls[0];
+  assert.equal(type,'missing');
+  assert.deepEqual([...keys],['url','name']);
+  const input = {url:'https://example.test',name:'hello'};
+  await assert.rejects(fill({...input,url:'invalid'},true,()=>true));
+  assert.deepEqual(fs.readdirSync(dir),[]);
+  await fill(input,false,()=>true);
+  assert.equal(f.calls.at(-1)[1].url.search,'?q=hello&other=hello');
+  assert.deepEqual(fs.readdirSync(dir),[]);
+  await f.action(link);
+  await f.calls.at(-1)[3](input,true,()=>true);
+  assert.equal(f.calls.at(-1)[0],'request');
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir,'http-client.private.env.json'),'utf8')),{$shared:input});
+  await f.action(link);
+  assert.equal(f.calls.at(-1)[0],'request');
+});
+
+test('pinned responses retain their own panel and release all views on clear', async () => {
+  const panels = [];
+  const api = {l10n:{t:s=>s},ViewColumn:{Beside:2},workspace:{isTrusted:true,getConfiguration:()=>({get:()=>false})},
+    window:{createWebviewPanel(_,title,options){
+      const p = {title,visible:true,viewColumn:options.viewColumn,messages:[],
+        webview:{onDidReceiveMessage(cb){p.receive=cb;},postMessage(data){p.messages.push(data);}},
+        onDidDispose(cb){p.close=cb;},dispose(){p.closed=true;p.close();}};
+      panels.push(p);
+      return p;
+    }}};
+  const view = require('../response').responseView(api,{asAbsolutePath:name=>require.resolve('../'+name)});
+  const send = name => view.send({send:async()=>({chunk:name,done:true})},
+    {method:'GET',url:new URL('http://localhost/'+name)},'GET http://localhost/'+name);
+  await send('first');
+  const p = panels[0];
+  await p.receive({type:'ready'});
+  await p.receive({type:'pin',id:p.messages[0].id});
+  assert.match(p.title,/first/);
+  const before = p.messages.length;
+  await send('second');
+  await send('third');
+  assert.equal(panels.length,2);
+  assert.equal(p.messages.length,before);
+  await panels[1].receive({type:'ready'});
+  assert.equal(panels[1].messages.at(-1).chunk,'third');
+  view.dispose();
+  assert.ok(panels.every(p=>p.closed));
 });

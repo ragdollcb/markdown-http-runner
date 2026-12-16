@@ -1,0 +1,160 @@
+<!doctype html>
+<html><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-__NONCE__'; script-src 'nonce-__NONCE__'">
+<style nonce="__NONCE__">
+body {padding:0 14px 20px}
+header {position:sticky; top:0; background:var(--vscode-editor-background); padding-top:10px; z-index:1}
+h3 {margin:0 0 10px}
+button {font:inherit; padding:6px 9px; color:inherit; background:none; border:0; border-radius:3px; cursor:pointer}
+button:hover {background:var(--vscode-toolbar-hoverBackground)}
+button:disabled {opacity:.55;cursor:default}
+input {width:100%; min-width:0; box-sizing:border-box; padding:7px; background:var(--vscode-input-background);color:var(--vscode-input-foreground);border:1px solid var(--vscode-input-border,transparent);font:inherit}
+.entry {display:flex; align-items:center; gap:4px; margin:5px 0}
+.entry button {padding:4px 6px}
+.entry b {min-width:20px; text-align:center; color:var(--vscode-descriptionForeground); font-weight:400}
+.entry:first-child b {color:var(--vscode-textLink-foreground)}
+.entry strong {font-size:.9em;color:var(--vscode-textLink-foreground);white-space:nowrap}
+.entry button:hover {color:var(--vscode-textLink-foreground)}
+.entry input {font-family:var(--vscode-editor-font-family,monospace)}
+.add {color:var(--vscode-textLink-foreground);font-size:.95em;padding:4px 0}
+footer {margin-top:6px}
+section {padding:14px 0; border-bottom:1px solid var(--vscode-panel-border)}
+label {display:block; font:600 1em var(--vscode-editor-font-family); color:var(--vscode-textLink-foreground); margin-bottom:6px;overflow-wrap:anywhere}
+small {display:block; font-size:.91em;color:var(--vscode-descriptionForeground);overflow-wrap:anywhere;margin:5px 0}
+footer {display:flex;align-items:center;gap:6px}
+footer small {flex:1}
+footer button {background:var(--vscode-button-background);color:var(--vscode-button-foreground)}
+footer button:hover {background:var(--vscode-button-hoverBackground)}
+[role=alert] {color:var(--vscode-errorForeground);overflow-wrap:anywhere;padding:4px 0}
+</style></head>
+<body><header><h3></h3><input type="search"><div role="alert"></div></header><main></main>
+<script nonce="__NONCE__">
+const api = acquireVsCodeApi();
+const find = document.querySelector('input');
+const error = document.querySelector('[role=alert]');
+const main = document.querySelector('main');
+let labels, busy = false;
+const rows = [];
+function make(parent,tag,text) {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  parent.append(node);
+  return node;
+}
+function filter() {
+  const q = find.value.trim().toLowerCase();
+  for (const row of rows) row.section.hidden = !row.search.includes(q);
+  document.getElementById('empty').hidden = rows.some(row => !row.section.hidden);
+}
+find.oninput = filter;
+function addRow(row,index,hide) {
+  const section = make(main,'section');
+  const label = make(section,'label',row.name);
+  if (row.missing) make(section,'small',labels.missing).className = 'missing';
+  if (row.description) make(section,'small',row.description);
+  const entries = make(section,'div');
+  const add = make(section,'button','＋ ' + labels.add);
+  add.hidden = hide;
+  add.className = 'add';
+  const footer = make(section,'footer');
+  make(footer,'small',row.file);
+  const save = make(footer,'button',labels.save);
+  save.disabled = true;
+  const getValues = () => [...entries.querySelectorAll('input')].map(input => input.value);
+  function changed() {
+    save.disabled = false;
+    save.textContent = labels.save;
+    error.textContent = '';
+  }
+  function draw(list,focus) {
+    entries.replaceChildren();
+    if (row.variable && !list.length) list = [''];
+    list.forEach((value,i) => {
+      const line = make(entries,'div');
+      line.className = 'entry';
+      make(line,'b',i);
+      const input = make(line,'input');
+      input.type = hide ? 'password' : 'text';
+      input.autocomplete = 'off';
+      input.spellcheck = false;
+      input.value = value;
+      input.id = 'p' + index + '-' + i;
+      input.setAttribute('aria-label',row.name + ' ' + i);
+      if (!i) label.htmlFor = input.id;
+      input.oninput = changed;
+      input.onkeydown = event => {
+        if (event.isComposing || event.key !== 'Enter') return;
+        event.preventDefault();
+        save.click();
+      };
+      input.onpaste = event => {
+        const text = event.clipboardData.getData('text/plain');
+        if (hide || !/[\r\n]/.test(text)) return;
+        event.preventDefault();
+        const next = getValues();
+        next.splice(i,1,...text.replace(/\r?\n$/,'').split(/\r?\n/));
+        draw(next,i);
+        changed();
+      };
+      if (row.variable && !i) make(line,'strong',labels.first);
+      if (i) {
+        const promote = make(line,'button','↑');
+        promote.title = row.variable ? labels.promote : labels.first;
+        promote.onclick = () => {
+          const next = getValues();
+          next.unshift(...next.splice(i,1));
+          draw(next,0);
+          changed();
+        };
+      }
+      if (!row.variable || list.length > 1) {
+        const remove = make(line,'button','×');
+        remove.title = labels.remove;
+        remove.onclick = () => {
+          const next = getValues();
+          next.splice(i,1);
+          draw(next);
+          changed();
+        };
+      }
+      if (focus === i) { input.focus(); input.select(); }
+    });
+  }
+  add.onclick = () => {
+    const next = getValues();
+    next.push(next.length ? '' : row.current ?? '');
+    draw(next,next.length-1);
+    changed();
+  };
+  draw(row.list);
+  rows.push({section,save,draw,search:[row.name,row.description,row.file].join(' ').toLowerCase()});
+  save.onclick = () => {
+    if (busy) return;
+    busy = main.inert = true;
+    error.textContent = '';
+    api.postMessage({type:'save',index,value:getValues()});
+  };
+}
+window.onmessage = ({data}) => {
+  busy = main.inert = false;
+  if (data.error) { error.textContent = data.error; return; }
+  if (data.saved != null) {
+    const row = rows[data.saved];
+    row.draw(data.list);
+    row.save.textContent = labels.saved;
+    row.save.disabled = true;
+    row.section.querySelector('.missing')?.remove();
+    return;
+  }
+  labels = data.labels;
+  document.querySelector('h3').textContent = data.title;
+  find.placeholder = labels.search;
+  find.setAttribute('aria-label',labels.search);
+  data.rows.forEach((row,i) => addRow(row,i,data.hide));
+  make(main,'p',labels.empty).id = 'empty';
+  filter();
+  find.focus();
+};
+api.postMessage({type:'ready'});
+</script></body></html>

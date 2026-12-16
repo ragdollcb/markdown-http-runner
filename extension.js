@@ -31,7 +31,8 @@ function activate(context) {
   const slots = new Map();
   const sending = new Map();
   const t = vscode.l10n.t;
-  let current, view, transport;
+  let current, view, transport, parameters;
+  context.subscriptions.push({dispose:() => parameters?.dispose()});
   let generation = 0;
   const environments = environmentStore(t);
   const response = responseView(vscode, context);
@@ -95,12 +96,18 @@ function activate(context) {
     });
     if (!picked || session !== generation || !requests.has(entry.id)) return;
     environments.selected.set(key, picked.map(item => item.label));
+    if (parameters && requests.get(parameters.requestId)?.uri.toString() === key) parameters.dispose();
     await reloadDraft(uri, envs);
   }
 
   function valuesFor(uri, envs) {
     const key = uri.toString();
     return environments.values(envs, environments.selected.get(key) || []);
+  }
+
+  function cleanFiles(files) {
+    return !vscode.workspace.textDocuments.some(doc => doc.isDirty &&
+      files.some(f => vscode.Uri.file(f.filename).toString() === doc.uri.toString()));
   }
 
   async function editVariables(entry, envs, session) {
@@ -114,59 +121,98 @@ function activate(context) {
     const config = environments.presets(envs, selected || []);
     const names = new Set();
     const params = new Map();
+    const linked = new Set();
+    const fieldsByVariable = new Map();
+    const headerKeys = new Map(Object.keys(config).map(k => [k.toLowerCase(),k]));
     for (const source of new Set([entry.draft, entry.original])) {
       if (!source) continue;
       for (const match of source.matchAll(/\{\{\s*([\w.$-]+)\s*\}\}/g)) names.add(match[1]);
       if (hide) continue;
       for (const param of requestParameters(expandDraft(source, values, false))) {
+        const variable = param.variable || (param.kind === 'variable' ? param.key : undefined);
+        if (variable) {
+          linked.add(param.id);
+          fieldsByVariable.set(variable,param.key);
+          continue;
+        }
         const keys = presetKeys(param);
-        const key = keys.find(k => Object.hasOwn(config,k)) ??
-          (param.kind === 'variable' ? param.key : keys[0]);
+        const key = (param.kind === 'header' ? keys.map(k => headerKeys.get(k.toLowerCase())).find(Boolean) :
+          keys.find(k => Object.hasOwn(config,k))) ?? keys[0];
         if (!params.has(key)) params.set(key,param);
       }
     }
     for (const key of Object.keys(values)) names.add(key);
-    names.delete('$presets');
-    const items = [...names].map(name => ({label:'$(symbol-variable) ' + name, name,
-      description:hide ? '•••' : String(values[name] ?? '—')}));
     for (const [name,param] of params) {
-      items.push({label:'$(list-unordered) ' + name, name, param,
-        description:t('Parameter presets') + ' · ' + (config[name]?.length || 0),
-        detail:entry.fields.find(f => f.key === param.key)?.description});
+      if (linked.has(param.id)) params.delete(name);
     }
-    if (!items.length) return vscode.window.showInformationMessage(t('No parameters found.'));
-    const choice = await vscode.window.showQuickPick(items, {title:t('Parameters') + ' · ' + active,
-      matchOnDescription:true, ignoreFocusOut:true});
-    if (!choice || !valid()) return;
-    const {name, param} = choice;
-    const target = environments.target(envs,active,name,!!param);
-    const title = t('Save') + ' · ' + vscode.workspace.asRelativePath(target.file.filename) + ' · ' + active;
-    let value;
-    if (param) {
-      const list = [...(config[name] || [])];
-      const actions = [{label:'$(add) ' + t('Add preset')}];
-      list.forEach((v,i) => actions.push({label:'$(edit) ' + String(v), i, description:t('Edit')},
-        {label:'$(trash) ' + String(v), i, remove:true, description:t('Delete preset')}));
-      const action = list.length ? await vscode.window.showQuickPick(actions,{title,placeHolder:name,ignoreFocusOut:true}) : actions[0];
-      if (!action || !valid()) return;
-      if (action.remove) list.splice(action.i,1);
-      else {
-        const input = await vscode.window.showInputBox({title,prompt:name,ignoreFocusOut:true,
-          value:String(list[action.i] ?? param.value), validateInput:v =>
-            presetLiteral(param,v) === undefined ? t('Check the value type.') : undefined});
-        if (input === undefined || !valid()) return;
-        list[action.i ?? list.length] = input;
+    names.delete('$presets');
+    const rows = [];
+    for (const name of names) {
+      if (Object.hasOwn(values,name) && typeof values[name] === 'object') continue;
+      const missing = !Object.hasOwn(values,name);
+      const list = config[name] ?? (missing ? [] : [values[name]]);
+      const field = fieldsByVariable.get(name) ?? name;
+      rows.push({name,variable:true,list:hide ? [] : list,missing,
+        description:entry.fields.find(f => f.key === field)?.description});
+    }
+    for (const [name,param] of params) {
+      if (names.has(name)) continue;
+      rows.push({name, variable:false, list:config[name] || [], current:param.value,
+        description:entry.fields.find(f => f.key === param.key)?.description});
+    }
+    if (!rows.length) return vscode.window.showInformationMessage(t('No parameters found.'));
+    for (const row of rows) {
+      const target = environments.target(envs,active,row.name,!row.variable);
+      row.file = vscode.workspace.asRelativePath(target.file.filename);
+    }
+    const title = t('Parameters') + ' · ' + active;
+    parameters?.dispose();
+    const panel = parameters = vscode.window.createWebviewPanel('markdownHttpRunner.parameters',title,
+      vscode.ViewColumn.Beside,{enableScripts:true,localResourceRoots:[],retainContextWhenHidden:true});
+    panel.requestId = entry.id;
+    const web = panel.webview;
+    panel.onDidDispose(() => { if (parameters === panel) parameters = undefined; });
+    let saving = false;
+    web.onDidReceiveMessage(async message => {
+      if (parameters !== panel) return;
+      if (!valid()) return web.postMessage({error:t(refresh)});
+      if (message.type === 'ready') return web.postMessage({rows,hide,title,labels:{
+        first:t('Default'),promote:t('Set as default'),remove:t('Delete preset'),save:t('Save'),saved:t('Saved'),
+        search:t('Find'),missing:t('Missing variables'),add:t('Add preset'),empty:t('No parameters found.')
+      }});
+      const row = Number.isInteger(message.index) && rows[message.index];
+      if (message.type !== 'save' || !row || saving) return;
+      const check = () => valid() && parameters === panel;
+      saving = true;
+      try {
+        const input = message.value;
+        const param = params.get(row.name);
+        if (!Array.isArray(input) || (row.variable && !input.length) ||
+            input.some(v => typeof v !== 'string' || /[\r\n\0]/.test(v) ||
+              (!row.variable && presetLiteral(param,v) === undefined))) throw Error(t('Check the value type.'));
+        const original = new Map(row.list.map(v => [String(v),v]));
+        const value = [...new Set(input)].map(v => original.get(v) ?? v);
+        if (hide && row.variable) {
+          const existing = config[row.name] || [];
+          value.splice(1,value.length,...existing.slice(1).filter(v => String(v) !== input[0]));
+        }
+        const target = environments.target(envs,active,row.name,!row.variable);
+        await environments.save(target,value,files => check() && cleanFiles(files));
+        settingsRevision++;
+        if (!check()) return;
+        envs = await environments.read(uri,vscode.workspace.getWorkspaceFolder(uri)?.uri.fsPath);
+        if (!check()) return;
+        row.list = hide ? [] : value;
+        row.missing = false;
+        await web.postMessage({saved:message.index,list:row.list});
+        await reloadDraft(uri,envs);
+      } catch(error) {
+        if (parameters === panel) web.postMessage({error:error.message});
+      } finally {
+        saving = false;
       }
-      value = [...new Map(list.map(v => [String(v),v])).values()];
-    } else {
-      value = await vscode.window.showInputBox({title,prompt:name,password:hide,
-        value:String(values[name] ?? ''),ignoreFocusOut:true});
-      if (value === undefined || !valid() || (value === String(values[name]) && Object.hasOwn(values,name))) return;
-    }
-    await environments.save(target,value, files => valid() && !vscode.workspace.textDocuments.some(doc =>
-      doc.isDirty && files.some(f => vscode.Uri.file(f.filename).toString() === doc.uri.toString())));
-    settingsRevision++;
-    if (valid()) await reloadDraft(uri, await environments.read(uri,vscode.workspace.getWorkspaceFolder(uri)?.uri.fsPath));
+    });
+    web.html = readFileSync(context.asAbsolutePath('parameters.html'),'utf8').replaceAll('__NONCE__',randomUUID());
   }
 
   const presetLabels = {
@@ -178,7 +224,8 @@ function activate(context) {
     const initial = expandDraft(original, values, hide);
     const draft = entry.draft == null ? initial : expandDraft(entry.draft, values, hide);
     const presets = hide ? undefined : relevantPresets(config, draft === initial ? [initial] : [initial,draft], fields);
-    return { initial, draft, fields, presets, presetLabels };
+    const variableNames = hide ? undefined : Object.keys(values).filter(k => /^[\w.$-]+$/.test(k));
+    return { initial, draft, fields, presets, presetLabels, variableNames };
   }
 
   function presentation(entry, envs) {
@@ -237,12 +284,13 @@ function activate(context) {
       if (message.type === 'send') return run(current, 'draft');
     });
     web.html = readFileSync(context.asAbsolutePath('editor.html'), 'utf8')
-      .replace('__DRAFT__', () => ['presets.js', 'draft.js'].map(file => readFileSync(context.asAbsolutePath(file), 'utf8')).join('\n'))
+      .replace('__DRAFT__', () => ['completion.js', 'presets.js', 'draft.js'].map(file => readFileSync(context.asAbsolutePath(file), 'utf8')).join('\n'))
       .replace('__TOOLBAR__', () => readFileSync(context.asAbsolutePath('preview.css'), 'utf8'))
       .replaceAll('__NONCE__', randomUUID());
   }
 
   function forget(entry) {
+    if (parameters?.requestId === entry.id) parameters.dispose();
     if (entry === inline) inline = undefined;
     requests.delete(entry.id);
     slots.delete(entry.slot);
@@ -338,7 +386,7 @@ function activate(context) {
       variables:t('Parameters'), environment:environment(entry.uri), editor:t('HTTP request'),
       selected:hasEnvironment(entry.uri)
     })).toString('base64');
-    return ' data-draft="' + payload + '"' + (inline === entry ? ' data-open="true"' : '');
+    return ' data-draft="' + payload + '"' + (render.hide ? '' : ' data-pick="true"') + (inline === entry ? ' data-open="true"' : '');
   }
 
   // 内置预览只提供链接回调。用本次编辑的临时密钥保护草稿，避免明文进入 URI。
@@ -373,15 +421,15 @@ function activate(context) {
 
   // 响应面板可能比文档存活更久，重发只保存标识和摘要。
   function makeResend(id, action, draftHash) {
-    return () => {
+    return fill => {
       const entry = requests.get(id);
       if (!entry || (action === 'draft' &&
           (current !== entry || entry.draft == null || digest(entry.draft) !== draftHash))) return stale();
-      return run(entry, action);
+      return run(entry, action, fill);
     };
   }
 
-  async function run(entry, action) {
+  async function run(entry, action, fill) {
     const session = generation;
     if (!vscode.workspace.isTrusted || !requests.has(entry.id)) return stale();
     if (sending.has(entry.slot)) return;
@@ -425,8 +473,26 @@ function activate(context) {
       const names = environments.selected.get(entry.uri.toString());
       // 打开普通 Markdown 也会激活 CodeLens，第一次发送才加载 Undici。
       const { parseRequest, createTransport } = require('./http');
-      const savedRevision = settingsRevision;
       const values = valuesFor(entry.uri, envs);
+      const source = template.replace(/^(?:[ \t]*(?:#.*|\/\/.*)?\r?\n)*/, '');
+      const missing = [...new Set([...source.matchAll(/\{\{\s*([\w.$-]+)\s*\}\}/g)]
+        .map(m => m[1]).filter(key => !Object.hasOwn(values,key)))];
+      const resend = makeResend(entry.id, action, edited && digest(draft));
+      const valid = () => (!fill || fill.active()) && session === generation && vscode.workspace.isTrusted &&
+        requests.has(entry.id) && !document.isClosed && document.version === version &&
+        names === environments.selected.get(entry.uri.toString()) &&
+        (!edited || (current === entry && entry.draft === draft));
+      if (fill) {
+        if (!valid() || names !== fill.names || missing.length !== Object.keys(fill.values).length ||
+            missing.some(key => !Object.hasOwn(fill.values,key))) return stale();
+        Object.assign(values,fill.values);
+      } else if (missing.length) {
+        const active = names?.at(-1) ?? '$shared';
+        const file = environments.privateTarget(envs,active).file.filename;
+        return response.missing(missing, vscode.workspace.asRelativePath(file) + ' · ' + active,
+          (values,save,active) => resend({values,save,active,names}));
+      }
+      const savedRevision = settingsRevision;
       const request = parseRequest(template, values, t);
       const { method } = request;
       const policy = vscode.workspace.getConfiguration('markdownHttpRunner')
@@ -439,14 +505,22 @@ function activate(context) {
       }
       // 等待确认期间可能发生编辑。避免按旧行号发送另一条请求。
       if (session !== generation) return;
-      if (!vscode.workspace.isTrusted || document.isClosed || document.version !== version ||
-          !requests.has(entry.id) || savedRevision !== settingsRevision || names !== environments.selected.get(entry.uri.toString()) ||
-          (edited && (current !== entry || entry.draft !== draft))) return stale();
+      if (!valid() || savedRevision !== settingsRevision) return stale();
+      if (fill?.save) {
+        if (missing.includes('$presets')) throw Error(t('Check the value type.'));
+        const target = environments.privateTarget(envs,names?.at(-1) ?? '$shared');
+        await environments.save(target,fill.values,files => valid() && cleanFiles(files));
+        settingsRevision++;
+        if (!valid()) return;
+        refreshEnvironment();
+        if (current === entry) updateEditor();
+      }
       if (!transport) {
         transport = createTransport();
       }
-      await response.send(transport, request, template, makeResend(entry.id, action, edited && digest(draft)), values, requestFields(lines, entry).output);
+      await response.send(transport, request, template, resend, values, requestFields(lines, entry).output);
     } catch (error) {
+      if (fill) throw error;
       vscode.window.showWarningMessage(error.message);
     } finally {
       sending.delete(entry.slot);
@@ -493,6 +567,8 @@ function activate(context) {
   const editors = registerEditors(vscode, context, register, invoke, editorEnvironment);
   context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
     if (event.affectsConfiguration('markdownHttpRunner.maskSensitive')) {
+      response.dispose();
+      parameters?.dispose();
       inline = undefined;
       refreshEnvironment();
       return updateEditor();
@@ -500,6 +576,7 @@ function activate(context) {
   }));
   context.subscriptions.push(vscode.commands.registerCommand('markdownHttpRunner.clear', () => {
     generation++;
+    parameters?.dispose();
     response.dispose();
     transport?.dispose();
     transport = undefined;

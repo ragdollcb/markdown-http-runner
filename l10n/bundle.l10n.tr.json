@@ -62,5 +62,14 @@
   "No parameters found.": "Parametre bulunamadı.",
   "Parameters": "Parametreler",
   "Request fields": "İstek alanları",
-  "Cannot save environment file: {0}": "Ortam dosyası kaydedilemiyor: {0}"
+  "Cannot save environment file: {0}": "Ortam dosyası kaydedilemiyor: {0}",
+  "Pin response": "Yanıtı sabitle",
+  "Unpin response": "Sabitlemeyi kaldır",
+  "Missing variables": "Eksik değişkenler",
+  "Save and send": "Kaydet ve gönder",
+  "Send once": "Bir kez gönder",
+  "Close a pinned response first (limit 5).": "Önce sabitlenmiş bir yanıtı kapatın (en fazla 5).",
+  "Saved": "Kaydedildi",
+  "Default": "Varsayılan",
+  "Set as default": "Varsayılan yap"
 }

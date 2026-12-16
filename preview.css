@@ -183,3 +183,37 @@ body.vscode-light .mhr-value { color:#984310 }
 a.httpyac-send[href*="://xiaozhuo-local.markdown-httpyac-send/"]:has(+ .mhr-actions) {
   display: none !important;
 }
+
+.mhr-actions + pre code [data-param] { cursor:pointer; border-radius:3px }
+.mhr-actions + pre code [data-param]:hover { background:var(--vscode-editor-hoverHighlightBackground,#8883); text-decoration:underline dotted; text-underline-offset:3px }
+.mhr-presets .mhr-options button { font-family:var(--vscode-editor-font-family,monospace); padding:6px 8px }
+.mhr-presets .mhr-options button:focus { background:var(--vscode-list-focusBackground); color:var(--vscode-list-focusForeground) }
+
+.mhr-options button small {display:inline-block; min-width:1.6em; margin-right:6px; font:inherit; font-size:.9em; color:var(--vscode-descriptionForeground); text-align:center; background:var(--vscode-toolbar-hoverBackground);border-radius:3px}
+
+.mhr-codebox { position:relative; min-height:0; flex:1; display:flex; background:var(--vscode-editor-background); border-radius:0 0 7px 7px }
+.mhr-codebox:has(textarea[hidden]) { display:none }
+.mhr-codebox .mhr-paint { display:none; position:absolute; inset:0; pointer-events:none; overflow:hidden; color:var(--vscode-editor-foreground); border:1px solid transparent; padding:12px 16px; user-select:none }
+.mhr-codebox :is(textarea,.mhr-paint) {
+  width:100%; min-width:0; margin:0; box-sizing:border-box; white-space:pre-wrap; overflow-wrap:break-word;
+  font:var(--vscode-editor-font-size,14px)/1.55 var(--vscode-editor-font-family,monospace);
+  letter-spacing:normal; font-variant-ligatures:none; tab-size:2; scrollbar-gutter:stable;
+}
+.mhr-codebox .mhr-paint span { font-weight:inherit }
+.mhr-codebox.mhr-colored .mhr-paint { display:block }
+.mhr-codebox.mhr-colored textarea { position:relative; background:transparent; color:transparent; caret-color:var(--vscode-editor-foreground) }
+.mhr-codebox.mhr-colored textarea::selection { background:var(--vscode-editor-selectionBackground,#3879a888); color:var(--vscode-editor-foreground) }
+.mhr-suggest {
+  position:fixed; inset:auto; margin:0; padding:3px; box-sizing:border-box;
+  min-width:min(220px,90vw); max-width:min(420px,95vw); max-height:min(240px,40vh); overflow:auto;
+  border:1px solid var(--vscode-editorSuggestWidget-border,var(--vscode-panel-border)); border-radius:4px;
+  background:var(--vscode-editorSuggestWidget-background,var(--vscode-editor-background));
+  color:var(--vscode-editorSuggestWidget-foreground,var(--vscode-foreground)); box-shadow:0 3px 12px var(--vscode-widget-shadow,#0004)
+}
+.mhr-suggest button {display:block; width:100%; font:13px/1.55 var(--vscode-editor-font-family,monospace); text-align:left; padding:3px 8px; cursor:pointer; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; color:inherit; background:none; border:none}
+.mhr-suggest button:hover { background:var(--vscode-list-hoverBackground) }
+.mhr-suggest button[aria-selected=true] { background:var(--vscode-editorSuggestWidget-selectedBackground,var(--vscode-list-activeSelectionBackground)); color:var(--vscode-editorSuggestWidget-selectedForeground,var(--vscode-list-activeSelectionForeground)) }
+@media (forced-colors:active) {
+  .mhr-codebox.mhr-colored .mhr-paint { display:none }
+  .mhr-codebox.mhr-colored textarea { color:CanvasText }
+}

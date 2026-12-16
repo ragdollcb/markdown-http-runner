@@ -101,10 +101,9 @@ Merge the following example into `http-client.env.json` alongside your document,
 {
   "local": {
     "base_url": "http://127.0.0.1:8000",
-    "username": "demo",
+    "username": ["demo", "guest"],
     "$presets": {
       "city": ["Paris", "Tokyo"],
-      "username": ["demo", "guest"],
       "query.page": [1, 2, 3],
       "header.Content-Type": ["application/json", "text/plain"],
       "user.role": ["guest", "admin"],
@@ -123,13 +122,23 @@ Content-Type: application/json
 
 Use parameter names, variable names or nested paths. Qualify names with `query.page`, `header.Content-Type` or `body.user.role` to distinguish similar fields. Query values are URL encoded. JSON strings, numbers and booleans retain their types.
 
-Private files override public lists with the same key. Selected environments override `$shared.$presets` in picker order. Markdown choices are appended and duplicates removed. Presets leave the initial environment values unchanged.
+A variable can be an array such as `"username": ["demo", "guest", "alice"]`. **Index 0 is the default** for the original request. Click `{{username}}` to choose another value for the draft, or press Alt+digit while the picker is open. An empty array is treated as a missing variable.
+
+### Inspect and choose values
+
+Hover over a parameter name or value to see its type, required marker and description. Click to open the draft picker. Use ↑ and ↓ to choose, Enter to apply and Esc to dismiss. Click in the draft to position the cursor. Click a ▾ chip to browse choices. Common choices for `Content-Type`, `Accept` and `Cache-Control` supplement configured and documented choices. Changing a header leaves the body format unchanged.
+
+### Draft highlighting and completion
+
+Inline drafts and the bottom editor highlight HTTP methods, variables, parameters and JSON. Type `{{us` to complete a variable name or try `app` in a Content-Type value. Prefix matching ignores case and shows up to eight choices in configuration order.
+
+Press Ctrl+Space for suggestions, ↑ / ↓ to navigate, Tab or Enter to accept and Esc to dismiss. Suggestions pause during IME composition and are disabled when masking is enabled. Drafts over 32,768 UTF-16 code units use plain text editing without highlighting or completion.
 
 ### Save variables and presets
 
-1. Click **Parameters** next to **Environment** in the preview or draft. Select a variable to change its default, or a list entry such as `query.page` to add, edit or delete presets.
-2. Check the target file and environment in the title. Enter saves the change. Existing keys update in their own JSON file, with the private file taking precedence. New keys go to `http-client.private.env.json` next to the active configuration or, if none exists, alongside the Markdown file. Keep private files out of version control.
-3. With multiple environments selected, changes go to the last one. With none selected they go to `$shared`. Changing an inherited list saves an override in the current environment. Lists use `$presets` and apply to matching fields across requests. Markdown choices stay read-only.
+1. Click **Parameters** to search the unified list. Use **Add preset** or paste multiple lines. Click **↑** to move an item to index 0 or **×** to remove it. Press Enter or click **Save** to write the list.
+2. Each field shows the destination file. Saving updates only that field. Existing keys update in their own JSON file, with the private file taking precedence. New keys go to `http-client.private.env.json` next to the active configuration or, if none exists, alongside the Markdown file. Keep private files out of version control.
+3. With multiple environments selected, changes go to the last one. With none selected they go to `$shared`. Changing an inherited list saves an override in the current environment. Variables are saved as arrays. Legacy scalar values come first, followed by matching `$presets` choices. A saved array takes precedence. Literal request fields still use `$presets` and retain the original value until edited. Markdown choices stay read-only.
 
 Selecting a value with **▾** or choosing **Apply** only changes the draft. Saved settings survive **Clear temporary data**. Masking hides preset controls.
 
@@ -146,6 +155,11 @@ When you open a document, the first environment in file order is selected automa
 The extension looks for the nearest directory containing `http-client.env.json` or `http-client.private.env.json`, starting beside the document and stopping at the workspace root. Private values override public ones within the same environment. Selected environments override `$shared` in picker order. Use `{{name}}` in URLs, headers and bodies. Closing the document clears its environment selection.
 
 Untouched placeholders follow environment changes. Edited values stay literal. Drafts retain placeholders when masking is enabled.
+
+### Pin responses and fill missing variables
+
+- Click **📌** on a completed response to keep its request and result in their own tab. The next send uses a separate tab. Click again to unpin or close the tab to free memory. Up to five responses can be pinned. Clearing temporary data or changing masking closes these panels.
+- Missing variables appear together before the request is sent. **Send once** keeps the file untouched. **Save and send** writes the values together to the indicated private environment file. Resending reads the environment again.
 
 ### Parameter hints
 
@@ -164,7 +178,7 @@ Choose **Clear temporary data** in the response panel or run **Markdown HTTP Run
 - Click a triangle to fold a JSON object or array. Large responses use pages of about 65,536 UTF-16 code units. Large or complex JSON falls back to plain text. Press `Ctrl+F` or `⌘F` to search the entire active tab, `Enter` or `Shift+Enter` to navigate, and `Esc` to exit. Copy includes all pages.
 - Binary responses show the media type and byte count. Connect shows new connection setup time or reuse. TTFB approximates the time from starting the request to receiving response headers, including connection setup. Download covers body reading and decompression after headers arrive.
 
-The extension reads environment files on demand without keeping a long-lived variable cache. It does not automatically save request history or write response files. Closing the source document clears its drafts and environment selection. The response panel keeps the latest request template and response available even when hidden. Select **Clear**, close the panel or send another request to remove the previous contents. Closing the panel also cancels an active request.
+The extension reads environment files on demand without keeping a long-lived variable cache. It does not automatically save request history or write response files. Closing the source document clears its drafts and environment selection. Each response tab keeps its request and response available while hidden. Select **Clear** or close the tab to release its contents. New requests replace only unpinned responses. Closing the panel also cancels an active request.
 
 ## Moving from 0.2
 

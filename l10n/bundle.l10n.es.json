@@ -62,5 +62,14 @@
   "No parameters found.": "No se encontraron parámetros.",
   "Parameters": "Parámetros",
   "Request fields": "Campos de solicitud",
-  "Cannot save environment file: {0}": "No se puede guardar el archivo de entorno: {0}"
+  "Cannot save environment file: {0}": "No se puede guardar el archivo de entorno: {0}",
+  "Pin response": "Fijar respuesta",
+  "Unpin response": "Desfijar respuesta",
+  "Missing variables": "Variables sin definir",
+  "Save and send": "Guardar y enviar",
+  "Send once": "Enviar una vez",
+  "Close a pinned response first (limit 5).": "Cierra una respuesta fijada primero (máximo 5).",
+  "Saved": "Guardado",
+  "Default": "Predeterminado",
+  "Set as default": "Usar como predeterminado"
 }

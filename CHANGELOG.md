@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.5
+
+- Highlight editable HTTP drafts and suggest variable names and matching values as you type.
+- Pin completed responses in separate tabs. Fill missing variables in one form and optionally save them to the private environment.
+- Hover over parameters for documentation, click to edit a draft, and choose common HTTP header values or custom presets.
+- Manage each variable as an ordered list in Parameters. Index 0 supplies the default, with numbered alternatives for drafts.
+
 ## 0.3.2
 
 - Automatically select the first environment in file order, skipping `$shared`.

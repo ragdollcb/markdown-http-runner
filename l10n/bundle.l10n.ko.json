@@ -62,5 +62,14 @@
   "No parameters found.": "매개 변수가 없습니다.",
   "Parameters": "매개 변수",
   "Request fields": "요청 필드",
-  "Cannot save environment file: {0}": "환경 파일을 저장할 수 없습니다: {0}"
+  "Cannot save environment file: {0}": "환경 파일을 저장할 수 없습니다: {0}",
+  "Pin response": "응답 고정",
+  "Unpin response": "고정 해제",
+  "Missing variables": "정의되지 않은 변수",
+  "Save and send": "저장 후 전송",
+  "Send once": "한 번만 전송",
+  "Close a pinned response first (limit 5).": "고정된 응답을 먼저 닫으세요(최대 5개).",
+  "Saved": "저장됨",
+  "Default": "기본값",
+  "Set as default": "기본값으로 설정"
 }

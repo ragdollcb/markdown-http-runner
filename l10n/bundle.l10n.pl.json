@@ -62,5 +62,14 @@
   "No parameters found.": "Nie znaleziono parametrów.",
   "Parameters": "Parametry",
   "Request fields": "Pola żądania",
-  "Cannot save environment file: {0}": "Nie można zapisać pliku środowiska: {0}"
+  "Cannot save environment file: {0}": "Nie można zapisać pliku środowiska: {0}",
+  "Pin response": "Przypnij odpowiedź",
+  "Unpin response": "Odepnij odpowiedź",
+  "Missing variables": "Brakujące zmienne",
+  "Save and send": "Zapisz i wyślij",
+  "Send once": "Wyślij raz",
+  "Close a pinned response first (limit 5).": "Najpierw zamknij przypiętą odpowiedź (limit 5).",
+  "Saved": "Zapisano",
+  "Default": "Domyślna",
+  "Set as default": "Ustaw jako domyślną"
 }

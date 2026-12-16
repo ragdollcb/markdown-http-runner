@@ -62,5 +62,14 @@
   "No parameters found.": "パラメーターが見つかりません。",
   "Parameters": "パラメーター",
   "Request fields": "リクエスト項目",
-  "Cannot save environment file: {0}": "環境ファイルを保存できません: {0}"
+  "Cannot save environment file: {0}": "環境ファイルを保存できません: {0}",
+  "Pin response": "レスポンスを固定",
+  "Unpin response": "固定を解除",
+  "Missing variables": "未定義の変数",
+  "Save and send": "保存して送信",
+  "Send once": "今回のみ送信",
+  "Close a pinned response first (limit 5).": "先に固定したレスポンスを閉じてください（上限5件）。",
+  "Saved": "保存済み",
+  "Default": "既定",
+  "Set as default": "既定値に設定"
 }

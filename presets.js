@@ -105,7 +105,22 @@ function relevantPresets(config, snapshots, fields) {
   return selected;
 }
 
-if (typeof module !== 'undefined') module.exports = { requestParameters, presetLiteral, presetKeys, relevantPresets };
+function parameterInfo(param, fields, presets, alias) {
+  const keys = presetKeys(param);
+  if (alias || param.variable) keys.unshift(alias || param.variable);
+  const name = keys.find(k => Object.hasOwn(presets,k));
+  const doc = fields.find(f => keys.includes(f.key));
+  const builtIn = param.kind === 'header' ? {
+    'content-type':['application/json','application/json; charset=utf-8','application/x-www-form-urlencoded','multipart/form-data','text/plain','application/xml','application/octet-stream'],
+    accept:['application/json','text/event-stream','text/plain','text/html','application/xml','*/*'],
+    'cache-control':['no-cache','no-store','max-age=0']
+  }[param.key.toLowerCase()] : null;
+  const values = [...(name ? presets[name] : []), ...(doc?.choices || []), ...(Array.isArray(builtIn) ? builtIn : [])];
+  const choices = [...new Set(values.map(String))].filter(v => presetLiteral(param,v) !== undefined);
+  return {doc,choices};
+}
+
+if (typeof module !== 'undefined') module.exports = { requestParameters, presetLiteral, presetKeys, relevantPresets, parameterInfo };
 
 // 两种编辑器共用同一个选择器。候选内容始终作为文本渲染。
 function attachPresets(field, hints, data, snapshot, change) {
@@ -143,30 +158,32 @@ function attachPresets(field, hints, data, snapshot, change) {
   hints.after(menu);
   let target, timer;
   const aliases = new Map();
-  const hasChoices = Object.keys(data.presets).length > 0 || data.fields.some(f => f.choices?.length);
-  if (hasChoices) {
-    for (const param of requestParameters(data.initial)) {
-      if (param.variable) aliases.set(param.id,param.variable);
-    }
+  const defaults = new Map();
+  for (const param of requestParameters(data.initial)) {
+    if (param.variable) aliases.set(param.id,param.variable);
+    if ((param.variable || param.kind === 'variable') && !param.value.includes('{{')) defaults.set(param.id,param.value);
   }
+  const cached = new Map();
   function options(p) {
-    const keys = presetKeys(p);
+    const saved = cached.get(p.id);
+    if (saved && saved.type === p.type && (!p.variable || p.variable === aliases.get(p.id))) return saved.choices;
     if (p.variable) aliases.set(p.id,p.variable);
-    if (aliases.has(p.id)) keys.push(aliases.get(p.id));
-    const config = keys.find(k => Object.hasOwn(data.presets,k));
-    const doc = data.fields.find(f => keys.includes(f.key));
-    const values = [...(config ? data.presets[config] : []), ...(doc?.choices || [])];
-    return [...new Set(values.map(String))].filter(v => presetLiteral(p,v) !== undefined);
+    const {choices} = parameterInfo(p,data.fields,data.presets,aliases.get(p.id));
+    // 旧配置只有单值时，表格或内置选项也应从变量原值开始编号。
+    const original = defaults.get(p.id);
+    if (choices.length && original !== undefined && !Object.hasOwn(data.presets,aliases.get(p.id) ?? p.key)) {
+      const i = choices.indexOf(original);
+      if (i >= 0) choices.splice(i,1);
+      choices.unshift(original);
+    }
+    cached.set(p.id,{type:p.type,choices});
+    return choices;
   }
   function refresh() {
     clearTimeout(timer);
     for (const old of hints.querySelectorAll('.mhr-choice')) old.remove();
     const buttons = [...hints.querySelectorAll('button[data-key]')];
     for (const b of buttons) b.hidden = false;
-    if (!hasChoices) {
-      hints.hidden = !buttons.length;
-      return;
-    }
     const params = requestParameters(snapshot());
     for (const p of params) {
       if (!options(p).length) continue;
@@ -177,6 +194,7 @@ function attachPresets(field, hints, data, snapshot, change) {
       const title = [p.kind + '.' + p.key,p.value,doc?.type,doc?.description].filter(Boolean).join(' · ');
       const chip = button(label,title,() => open(chip,p));
       chip.className = 'mhr-choice';
+      chip.dataset.param = p.id;
       if (doc?.description) chip.append(make('span',doc.description,'mhr-note'));
       hints.append(chip);
     }
@@ -199,37 +217,76 @@ function attachPresets(field, hints, data, snapshot, change) {
   function draw() {
     const filter = input.value.toLowerCase();
     list.replaceChildren();
-    for (const value of options(target)) {
-      if (!value.toLowerCase().includes(filter)) continue;
-      const label = (value === target.value ? '✓ ' : '') + (value || '""');
-      list.append(button(label,value,() => choose(value)));
+    const values = options(target);
+    let i = 0;
+    function more() {
+      let added = 0;
+      while (i < values.length && added < 40) {
+        const position = i++;
+        const value = values[position];
+        if (filter && !value.toLowerCase().startsWith(filter)) continue;
+        const label = (value === target.value ? '✓ ' : '') + (value || '""');
+        const item = button(label,value,() => choose(value));
+        item.prepend(make('small',String(position)));
+        item.dataset.index = String(position);
+        list.append(item);
+        added++;
+      }
     }
+    more();
+    list.onscroll = () => {
+      if (list.scrollHeight - list.scrollTop - list.clientHeight < 60) more();
+    };
   }
   function open(anchor,param) {
     const rect = anchor.getBoundingClientRect();
     target = requestParameters(snapshot()).find(p => p.id === param.id);
     if (!target) return;
     input.value = status.textContent = '';
-    heading.textContent = target.key + ' · ' + target.type;
+    input.placeholder = target.value || labels.search;
+    const {doc} = parameterInfo(target,data.fields,data.presets);
+    heading.textContent = [target.kind + '.' + target.key,doc?.type || target.type,doc?.description].filter(Boolean).join(' · ');
     draw();
     menu.showPopover();
+    if (!list.childElementCount) input.value = target.value;
     input.focus();
+    input.select();
     menu.style.left = Math.max(4,Math.min(rect.left,innerWidth - menu.offsetWidth - 4)) + 'px';
-    menu.style.top = Math.max(4, Math.min(rect.bottom + 4,innerHeight - Math.min(innerHeight-8,310))) + 'px';
+    const height = menu.offsetHeight;
+    const above = rect.top - height - 5;
+    menu.style.top = Math.max(4,above >= 4 ? above : Math.min(rect.bottom + 5,innerHeight - height - 4)) + 'px';
   }
   input.oninput = () => { status.textContent = ''; draw(); };
-  input.onkeydown = event => {
-    if (event.isComposing || event.key !== 'Enter') return;
-    event.preventDefault();
-    choose(input.value);
+  menu.onkeydown = event => {
+    if (event.isComposing) return;
+    if (event.altKey && /^[0-9]$/.test(event.key)) {
+      event.preventDefault();
+      list.querySelector('[data-index="' + event.key + '"]')?.click();
+    } else if (event.key === 'Enter' && event.target === input) {
+      event.preventDefault();
+      choose(input.value);
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const entries = [input,...list.children];
+      const next = entries.indexOf(event.target) + (event.key === 'ArrowDown' ? 1 : -1);
+      entries[(next + entries.length) % entries.length].focus();
+    }
   };
+  function pick(id) {
+    const p = requestParameters(snapshot()).find(item => item.id === id);
+    if (!p) return;
+    const chip = [...hints.querySelectorAll('.mhr-choice')].find(el => el.dataset.param === id);
+    field.setSelectionRange(p.start,p.end);
+    open(chip || field,p);
+  }
   refresh();
   return {
+    pick, options,
     update() {
       if (menu.matches(':popover-open')) menu.hidePopover();
       clearTimeout(timer);
       timer = setTimeout(refresh,120);
     },
-    dispose() { clearTimeout(timer); menu.remove(); }
+    dispose() { cached.clear(); clearTimeout(timer); menu.remove(); }
   };
 }

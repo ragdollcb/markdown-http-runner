@@ -74,10 +74,25 @@ section { display:grid; grid-template-columns:minmax(0,1fr); gap:4px }
   #tools { padding:5px 8px }
   pre { padding:8px 10px }
 }
+#pin { filter:grayscale(1); opacity:.75 }
+#pin[aria-pressed=true] { filter:none; opacity:1; background:var(--vscode-button-secondaryBackground) }
+#fill { padding:14px; overflow:auto; border-top:2px solid var(--vscode-editorWarning-foreground) }
+#fill h3 { margin:0 0 16px; color:var(--vscode-editorWarning-foreground) }
+#fill label { display:block; margin:12px 0; font-family:var(--vscode-editor-font-family); overflow-wrap:anywhere }
+#fill input { display:block; width:100%; box-sizing:border-box; margin-top:5px; padding:7px; color:var(--vscode-input-foreground); background:var(--vscode-input-background); border:1px solid var(--vscode-input-border,transparent) }
+#fill input:focus { outline:1px solid var(--vscode-focusBorder) }
+#fill small { display:block; overflow-wrap:anywhere; margin-top:10px; color:var(--vscode-descriptionForeground) }
+#once { background:var(--vscode-button-background); color:var(--vscode-button-foreground) }
+#saveSend { background:var(--vscode-button-secondaryBackground); color:var(--vscode-button-secondaryForeground) }
+body:has(#fill:not([hidden])) :is(section,nav,#tools,#result,#action,#pin) { display:none }
 </style>
 </head>
 <body>
-<header><b id="method"></b><span id="origin"></span><span id="masked"></span><button id="clear"></button><button id="clearAll" hidden></button><button id="action"></button></header>
+<header><b id="method"></b><span id="origin"></span><span id="masked"></span><button id="pin" hidden aria-pressed="false">📌</button><button id="clear"></button><button id="clearAll" hidden></button><button id="action"></button></header>
+<form id="fill" hidden autocomplete="off">
+<h3></h3><div class="error" role="alert" id="fillError"></div><div id="inputs"></div>
+<button type="submit" id="once"></button> <button type="submit" id="saveSend"></button><small></small>
+</form>
 <section><strong id="status" role="status"></strong><span id="metrics"></span></section>
 <nav><button id="body"></button><button id="headers"></button><button id="request"></button><button hidden id="fields"></button><button id="copy"></button><button id="copyCurl"></button></nav>
 <div id="tools"><input type="search" id="find" maxlength="1024"><button id="back">↑</button><button id="next">↓</button><span id="pages" hidden><button id="prev">◀</button><span id="page"></span><button id="more">▶</button></span></div>
@@ -267,10 +282,45 @@ for (const key of ['copy','copyCurl']) el(key).onclick = async () => {
   }
   setTimeout(() => { el(key).textContent = labels[key]; },1100);
 };
+function showFill(data) {
+  const form = el('fill');
+  form.hidden = !data.missing;
+  el('fillError').textContent = '';
+  el('inputs').replaceChildren();
+  if (!data.missing) return;
+  form.querySelector('h3').textContent = labels.missing + ' · ' + data.missing.length;
+  form.querySelector('small').textContent = labels.saveSend + ' → ' + data.destination;
+  for (const name of data.missing) {
+    const label = document.createElement('label');
+    label.textContent = '{{' + name + '}}';
+    const input = document.createElement('input');
+    input.type = data.masked || /pass|token|key|secret|auth|sign|cookie/i.test(name) ? 'password' : 'text';
+    input.required = true;
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    label.append(input);
+    el('inputs').append(label);
+  }
+  for (const key of ['once','saveSend']) {
+    el(key).disabled = false;
+    el(key).textContent = labels[key];
+  }
+  el('inputs').querySelector('input').focus();
+}
+el('fill').onsubmit = event => {
+  event.preventDefault();
+  el('fillError').textContent = '';
+  const values = [...el('inputs').querySelectorAll('input')].map(input => input.value);
+  el('once').disabled = el('saveSend').disabled = true;
+  api.postMessage({id,type:'fill',values,save:event.submitter === el('saveSend')});
+};
+el('pin').onclick = () => api.postMessage({id,type:'pin'});
 el('clearAll').onclick = () => api.postMessage({id,type:'clearAll'});
 el('action').onclick = () => api.postMessage({id,type:done?'resend':'cancel'});
 el('clear').onclick = () => {
   api.postMessage({id,type:'clear'});
+  el('pin').hidden = el('fill').hidden = true;
+  el('inputs').replaceChildren();
   id = undefined;
   curl = '';
   resolved = template = '';
@@ -291,7 +341,10 @@ window.onmessage = ({data}) => {
   if (data.labels) {
     ({id,labels} = data);
     tab = 'body';
-    curl = data.curl;
+    el('pin').hidden = true;
+    el('pin').title = labels.pin;
+    el('pin').setAttribute('aria-label',labels.pin);
+    curl = data.curl || '';
     resetSearch();
     el('copyCurl').disabled = el('copy').disabled = false;
     el('clearAll').hidden = false;
@@ -312,25 +365,46 @@ window.onmessage = ({data}) => {
       return key + '   ' + hint;
     });
     el('fields').hidden = !fields.length;
-    resolved = data.resolved;
-    template = data.template;
+    resolved = data.resolved || '';
+    template = data.template || '';
     toggle.textContent = labels.template;
     toggle.setAttribute('aria-pressed', 'false');
     values = {body:'',headers:'',request:resolved,fields:fields.join('\n\n')};
     for (const key of [...tabs,'copy','copyCurl','clear','clearAll']) el(key).textContent = labels[key];
-    el('method').textContent = data.method;
-    el('origin').textContent = el('origin').title = data.origin;
+    showFill(data);
+    el('method').textContent = data.method || '';
+    el('origin').textContent = el('origin').title = data.origin || '';
     el('status').textContent = labels.waiting;
     el('status').className = '';
     el('metrics').textContent = '';
     el('action').hidden = false;
     el('action').textContent = labels.cancel;
     el('clear').hidden = false;
-    el('clear').disabled = true;
+    el('clear').disabled = !data.missing;
+    if (data.missing) {
+      done = true;
+      waiting = false;
+      output.replaceChildren();
+      return;
+    }
     display();
     return;
   }
   if (!id || data.id !== id) return;
+  if (data.fillError) {
+    el('fillError').textContent = data.fillError;
+    return;
+  }
+  if (data.retry) {
+    el('once').disabled = el('saveSend').disabled = false;
+    return;
+  }
+  if (typeof data.pinned === 'boolean') {
+    el('pin').setAttribute('aria-pressed',String(data.pinned));
+    el('pin').title = data.pinned ? labels.unpin : labels.pin;
+    el('pin').setAttribute('aria-label',el('pin').title);
+    return;
+  }
   done = !!data.done;
   waiting = false;
   el('result').dataset.waiting = 'false';
@@ -360,6 +434,7 @@ window.onmessage = ({data}) => {
     if (done && tab === 'body' && values.body.length < size && !query) formatJSON(values.body);
   }
   if (done) {
+    el('pin').hidden = false;
     el('clear').disabled = false;
     el('action').textContent = '↻ ' + labels.send;
   }

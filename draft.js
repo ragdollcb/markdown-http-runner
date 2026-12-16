@@ -1,6 +1,6 @@
 // 记录展开后的区间。只有改动过的变量才变成字面量，其余变量在切换环境时仍可替换。
 function bindDraft(field, hints, onChange) {
-  let previous = '', slots = [], initial, presets;
+  let previous = '', slots = [], initial, presets, assist;
   function template() {
     let text = '', pos = 0;
     for (const {start, end, source, literal} of slots) {
@@ -33,6 +33,7 @@ function bindDraft(field, hints, onChange) {
     }
     previous = next;
     presets?.update();
+    assist?.update(target);
     onChange(template());
   }
   field.oninput = change;
@@ -90,8 +91,11 @@ function bindDraft(field, hints, onChange) {
   return {
     template,
     snapshot,
-    reset() { load(initial); presets?.update(); onChange(template()); field.focus(); },
+    pick(id) { presets?.pick(id); },
+    dispose() { assist?.dispose(); presets?.dispose(); },
+    reset() { load(initial); assist?.update(); presets?.update(); onChange(template()); field.focus(); },
     show(data) {
+      assist?.dispose();
       presets?.dispose();
       presets = undefined;
       initial = data.initial;
@@ -113,6 +117,7 @@ function bindDraft(field, hints, onChange) {
       }
       hints.hidden = !data.fields.length;
       if (data.presets) presets = attachPresets(field, hints, data, snapshot, change);
+      if (typeof draftAssist === 'function') assist = draftAssist(field,data,snapshot,change,presets);
     }
   };
 }

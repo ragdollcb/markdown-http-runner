@@ -79,8 +79,15 @@ function environmentStore(t) {
       return Object.hasOwn((preset ? env?.$presets : env) ?? {}, key);
     };
     // 只更新当前环境自己的配置。新增值默认写私有文件，避免覆盖共享默认值。
-    const file = has(privateFile) || !has(publicFile) ? privateFile : publicFile;
+    const privateOptions = !preset && Object.values(privateFile.data).some(env =>
+      Object.hasOwn(env.$presets ?? {}, key));
+    const file = has(privateFile) || privateOptions || !has(publicFile) ? privateFile : publicFile;
     return {file, keys, files:sources.get(envs)};
+  }
+
+  function privateTarget(envs, name) {
+    const files = sources.get(envs);
+    return {files,file:files[1],keys:[name]};
   }
 
   async function save({file, keys, files}, value, valid) {
@@ -96,9 +103,17 @@ function environmentStore(t) {
       const {modify, applyEdits} = require('jsonc-parser');
       const presets = data[keys[0]]?.$presets;
       if (keys.length === 3 && presets !== undefined && !isObject(presets)) throw Error();
-      const next = bom + applyEdits(body, modify(body, keys, value, {formattingOptions:options}));
-      const stored = keys.reduce((obj,k) => obj[k],parse(next));
-      if (JSON.stringify(stored) !== JSON.stringify(value)) throw Error();
+      // 补齐一组缺失变量时只写一次文件，避免留下半套配置。
+      const changes = keys.length === 1 ? Object.entries(value).map(([k,v]) => [[...keys,k],v]) : [[keys,value]];
+      let content = body;
+      for (const [path,v] of changes) {
+        content = applyEdits(content, modify(content, path, v, {formattingOptions:options}));
+      }
+      const next = bom + content;
+      const parsed = parse(next);
+      for (const [path,v] of changes) {
+        if (JSON.stringify(path.reduce((obj,k) => obj[k],parsed)) !== JSON.stringify(v)) throw Error();
+      }
       const stat = text === undefined ? undefined : await lstat(filename);
       if (stat && (!stat.isFile() || !(stat.mode & 0o222))) throw Error();
       await writeFile(tmp, next, {flag:'wx',mode:stat?.mode ?? 0o600});
@@ -131,13 +146,23 @@ function environmentStore(t) {
     return new Map();
   }
 
-  function values(envs, names) {
+  function mergedValues(envs, names) {
     const result = Object.assign(Object.create(null), envs.get('$shared'));
     for (const name of names) {
       if (!envs.has(name)) throw Error(t('Environment not found: {0}', name));
       Object.assign(result, envs.get(name));
     }
     delete result.$presets;
+    return result;
+  }
+
+  function values(envs, names) {
+    const result = mergedValues(envs,names);
+    for (const [key,value] of Object.entries(result)) {
+      if (!Array.isArray(value)) continue;
+      if (!value.length) delete result[key];
+      else result[key] = value[0];
+    }
     return result;
   }
 
@@ -151,9 +176,14 @@ function environmentStore(t) {
           typeof v === 'string' || typeof v === 'boolean' || Number.isFinite(v));
       }
     }
+    // 数组本身就是完整列表。旧式标量和同名 $presets 合并时保留原默认值。
+    for (const [key,value] of Object.entries(mergedValues(envs,names))) {
+      if (Array.isArray(value)) result[key] = value;
+      else if (result[key]) result[key] = [...new Set([value,...result[key]])];
+    }
     return result;
   }
-  return { read, target, save, preview, values, presets, selected };
+  return { read, target, privateTarget, save, preview, values, presets, selected };
 }
 
 module.exports = { environmentStore };
