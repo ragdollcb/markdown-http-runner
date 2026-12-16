@@ -1,6 +1,48 @@
 // 记录展开后的区间。只有改动过的变量才变成字面量，其余变量在切换环境时仍可替换。
 function bindDraft(field, hints, onChange) {
   let previous = '', slots = [], initial, presets, assist;
+  let notice, labels, delay;
+  function diagnose() {
+    if (!notice) return;
+    clearTimeout(delay);
+    notice.replaceChildren();
+    const fixes = slots.filter(s => s.fix);
+    if (fixes.length) {
+      const button = document.createElement('button');
+      button.textContent = '⚠ ' + labels.encode + ' · ' + fixes.map(s=>s.source).join(', ');
+      button.title = fixes.map(s=>s.fix.source).join('\n');
+      button.onclick = () => {
+        let text = '', pos = 0;
+        for (const slot of slots) {
+          text += field.value.slice(pos,slot.start);
+          const original = field.value.slice(slot.start,slot.end);
+          pos = slot.end;
+          slot.start = text.length;
+          text += slot.fix?.text ?? original;
+          if (slot.fix) {
+            slot.source = slot.fix.source;
+            delete slot.fix;
+          }
+          slot.end = text.length;
+        }
+        previous = field.value = text + field.value.slice(pos);
+        presets?.update();
+        assist?.update();
+        diagnose();
+        onChange(template());
+      };
+      notice.append(button);
+    }
+    const text = field.value;
+    const split = /\n[ \t]*\n/.exec(text);
+    if (split && text.length <= 262144 && /^content-type:\s*[^;\n]*\bjson\b/im.test(text.slice(0,split.index))) {
+      const body = text.slice(split.index).trim();
+      if (body && !body.includes('{{')) {
+        try { JSON.parse(body); } catch { notice.append(' ⚠ ' + labels.invalidJSON); }
+      }
+    }
+    notice.hidden = !notice.childNodes.length;
+  }
   function template() {
     let text = '', pos = 0;
     for (const {start, end, source, literal} of slots) {
@@ -34,6 +76,10 @@ function bindDraft(field, hints, onChange) {
     previous = next;
     presets?.update();
     assist?.update(target);
+    if (notice) {
+      clearTimeout(delay);
+      delay = setTimeout(diagnose,150);
+    }
     onChange(template());
   }
   field.oninput = change;
@@ -92,14 +138,22 @@ function bindDraft(field, hints, onChange) {
     template,
     snapshot,
     pick(id) { presets?.pick(id); },
-    dispose() { assist?.dispose(); presets?.dispose(); },
-    reset() { load(initial); assist?.update(); presets?.update(); onChange(template()); field.focus(); },
+    dispose() { clearTimeout(delay); notice?.remove(); assist?.dispose(); presets?.dispose(); },
+    reset() { load(initial); diagnose(); assist?.update(); presets?.update(); onChange(template()); field.focus(); },
     show(data) {
       assist?.dispose();
       presets?.dispose();
       presets = undefined;
       initial = data.initial;
       load(data.draft);
+      labels = data.presetLabels;
+      notice?.remove();
+      if (labels) {
+        notice = document.createElement('div');
+        notice.className = 'mhr-warning';
+        hints.after(notice);
+        diagnose();
+      } else notice = undefined;
       hints.replaceChildren();
       for (const param of data.fields) {
         const button = document.createElement('button');

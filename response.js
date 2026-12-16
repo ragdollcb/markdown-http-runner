@@ -2,6 +2,8 @@ const { randomUUID } = require('node:crypto');
 const { readFileSync } = require('node:fs');
 const { maskText, maskHeaders, curl, maskingEnabled, requestDetails } = require('./privacy');
 
+const {indexJSON,differences,validate,pathText} = require('./insights');
+
 function responseView(vscode, context) {
   const t = vscode.l10n.t;
   const views = new Set();
@@ -20,7 +22,7 @@ function responseView(vscode, context) {
       }
       if (!pinned) latest = view;
       return true;
-    });
+    }, () => [...views].filter(v => v !== view && v.pinned && v.snapshot));
     views.add(view);
     return latest = view;
   }
@@ -35,11 +37,13 @@ function responseView(vscode, context) {
   };
 }
 
-function responsePanel(vscode, context, column, closed, canPin) {
+function responsePanel(vscode, context, column, closed, canPin, baselines) {
   const t = vscode.l10n.t;
   let panel, ready, active, pinned = false;
   const labels = {
-    pin:t('Pin response'), unpin:t('Unpin response'), missing:t('Missing variables'),
+    check:t('Validation'), skipped:t('Not checked'), compare:t('Compare'), same:t('No differences'),
+    events:t('Events'), merged:t('Merged text'), firstText:t('First text'), truncated:t('Preview truncated'),
+    reuse:t('Fill draft'), path:t('Copy path'),pin:t('Pin response'), unpin:t('Unpin response'), missing:t('Missing variables'),
     saveSend:t('Save and send'), once:t('Send once'),
     body: t('Body'), headers: t('Headers'), request: t('HTTP request'), fields: t('Response fields'),
     copy: t('Copy'), cancel: t('Cancel'), send: t('Send Request'),
@@ -100,6 +104,35 @@ function responsePanel(vscode, context, column, closed, canPin) {
         return;
       }
       if (message.id !== active.id) return;
+      if (message.type === 'compare' && active.snapshot) {
+        const job = active;
+        const choices = baselines().filter(v=>v.snapshot.hide===job.hide).map((v,i) => ({label:(i+1)+' · '+v.snapshot.title,snapshot:v.snapshot}));
+        if (!choices.length) return vscode.window.showInformationMessage(t('Pin another JSON response first.'));
+        const selected = choices.length === 1 ? choices[0] :
+          await vscode.window.showQuickPick(choices,{title:labels.compare});
+        if (!selected || active !== job || !baselines().some(v=>v.snapshot === selected.snapshot)) return;
+        const before = indexJSON(selected.snapshot.body), after = indexJSON(job.snapshot.body);
+        if (!before || !after) return vscode.window.showInformationMessage(labels.skipped);
+        const diff = differences(before,after);
+        return post({id:job.id,diff:selected.label + ' → ' + job.title + '\n\n' +
+          (diff.length ? diff.join('\n\n') : labels.same)});
+      }
+      if (message.type === 'value' && active.snapshot && vscode.workspace.isTrusted) {
+        const job = active;
+        const node = indexJSON(job.snapshot.body)?.offsets.get(message.offset);
+        if (!node) return;
+        const path = pathText(node.path);
+        const actions = [{label:labels.copy,kind:'copy'},{label:labels.path,kind:'path'}];
+        if (job.reuse && !job.hide && node.type !== 'null') actions.unshift({label:labels.reuse,kind:'reuse'});
+        const choice = await vscode.window.showQuickPick(actions,{title:path});
+        if (!choice || active !== job || !vscode.workspace.isTrusted) return;
+        try {
+          if (choice.kind === 'reuse') return await job.reuse(node,()=>active===job);
+          await vscode.env.clipboard.writeText(choice.kind === 'path' ? path :
+            node.type === 'string' ? JSON.parse(node.raw) : node.raw);
+        } catch (error) { vscode.window.showWarningMessage(error.message); }
+        return;
+      }
       if (message.type === 'clearAll') return vscode.commands.executeCommand('markdownHttpRunner.clear');
       if (message.type === 'pin' && active.done && !active.fill && canPin(!pinned)) {
         pinned = !pinned;
@@ -128,7 +161,8 @@ function responsePanel(vscode, context, column, closed, canPin) {
       }
       if (message.type === 'resend' && active.resend && active.done && vscode.workspace.isTrusted) active.resend();
     });
-    web.html = readFileSync(context.asAbsolutePath('response.html'), 'utf8').replaceAll('__NONCE__', randomUUID());
+    web.html = readFileSync(context.asAbsolutePath('response.html'), 'utf8')
+      .replace('__STREAM__', () => readFileSync(context.asAbsolutePath('stream.js'),'utf8')).replaceAll('__NONCE__', randomUUID());
   }
 
   function missing(names, destination, fill) {
@@ -138,14 +172,14 @@ function responsePanel(vscode, context, column, closed, canPin) {
     post({id:active.id,labels,missing:names,destination,masked:maskingEnabled(vscode)});
   }
 
-  async function send(transport, request, template, resend, values = {}, fields = []) {
+  async function send(transport, request, template, resend, values = {}, fields = [], reuse) {
     if (active && !active.done) {
       vscode.window.showWarningMessage(t('A request is running. Cancel it first.'));
       return;
     }
     const controller = new AbortController();
     const hide = maskingEnabled(vscode);
-    const job = { id: randomUUID(), queue: [], controller, resend };
+    const job = { id: randomUUID(), queue: [], controller, resend, reuse, hide };
     job.title = request.method + ' ' + (hide ? request.url.host : request.url.pathname.slice(0,70));
     active = job;
     let tail = '';
@@ -159,6 +193,15 @@ function responsePanel(vscode, context, column, closed, canPin) {
         tail = text.slice(end);
         if (!end && !data.done) return;
         data.chunk = maskText(text.slice(0, end));
+      }
+      if (data.done && !data.error && !data.binary && data.mime !== 'text/event-stream' &&
+          data.chunk?.length <= 65536 && /^\s*[{[]/.test(data.chunk)) {
+        const parsed = indexJSON(data.chunk);
+        if (parsed) {
+          if (fields.length) data.check = validate(parsed.root,fields);
+          job.snapshot = {body:data.chunk,title:job.title,hide};
+          data.comparable = true;
+        }
       }
       post({ ...data, id: job.id });
     };
@@ -183,7 +226,7 @@ function responsePanel(vscode, context, column, closed, canPin) {
       job.done = true;
     }
   }
-  return { send, missing, get pinned() { return pinned; }, get column() { return panel?.viewColumn; }, dispose() { panel?.dispose(); } };
+  return { send, missing, get snapshot() { return active?.snapshot; }, get pinned() { return pinned; }, get column() { return panel?.viewColumn; }, dispose() { panel?.dispose(); } };
 }
 
 module.exports = { responseView };

@@ -71,5 +71,19 @@
   "Close a pinned response first (limit 5).": "最多固定 5 个响应，请先关闭或取消固定一个。",
   "Saved": "已保存",
   "Default": "默认",
-  "Set as default": "设为默认值"
+  "Set as default": "设为默认值",
+  "Escape variables": "转义变量",
+  "Invalid JSON": "JSON 格式错误",
+  "No matching placeholders.": "没有可填充的占位符。",
+  "Fill draft": "填入草稿",
+  "Validation": "出参校验",
+  "Not checked": "未校验",
+  "Compare": "对比",
+  "No differences": "没有差异",
+  "Events": "事件",
+  "Merged text": "合并文本",
+  "First text": "首段文本",
+  "Preview truncated": "预览已截断",
+  "Copy path": "复制路径",
+  "Pin another JSON response first.": "请先固定另一个 JSON 响应。"
 }

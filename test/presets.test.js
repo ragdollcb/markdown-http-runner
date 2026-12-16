@@ -57,7 +57,8 @@ test('both READMEs contain a working table demo and a parseable environment exam
     const md = fs.readFileSync(path.join(__dirname,'..',file),'utf8').replaceAll('\r','');
     const example = md.match(/\x60{4}markdown\n([\s\S]*?)\n\x60{4}/)[1].split('\n');
     const start = example.indexOf('\x60\x60\x60http');
-    const hints = requestFields(example,{start,end:example.length - 1});
+    const hints = requestFields(example,{start,end:example.indexOf('```',start+1)});
+    assert.deepEqual(hints.output.map(f=>[f.key,f.type,f.required]),[['city','string',true],['results','array',true]]);
     assert.deepEqual(hints.input.find(f=>f.key === 'city').choices,['Paris','Tokyo']);
     const [,json,template] = md.match(/\x60{3}json\n([^\x60]*?\$presets[^\x60]*?)\n\x60{3}\n\n\x60{3}http\n([^\x60]+)\n\x60{3}/);
     const {local} = JSON.parse(json);

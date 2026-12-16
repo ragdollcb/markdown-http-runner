@@ -71,5 +71,19 @@
   "Close a pinned response first (limit 5).": "Önce sabitlenmiş bir yanıtı kapatın (en fazla 5).",
   "Saved": "Kaydedildi",
   "Default": "Varsayılan",
-  "Set as default": "Varsayılan yap"
+  "Set as default": "Varsayılan yap",
+  "Escape variables": "Değişkenleri kodla",
+  "Invalid JSON": "Geçersiz JSON",
+  "No matching placeholders.": "Eşleşen yer tutucu yok.",
+  "Fill draft": "Taslağı doldur",
+  "Validation": "Doğrulama",
+  "Not checked": "Kontrol edilmedi",
+  "Compare": "Karşılaştır",
+  "No differences": "Fark yok",
+  "Events": "Olaylar",
+  "Merged text": "Birleştirilmiş metin",
+  "First text": "İlk metin",
+  "Preview truncated": "Önizleme kısaltıldı",
+  "Copy path": "Yolu kopyala",
+  "Pin another JSON response first.": "Önce başka bir JSON yanıtını sabitleyin."
 }

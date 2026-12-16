@@ -71,5 +71,19 @@
   "Close a pinned response first (limit 5).": "Előbb zárjon be egy rögzített választ (maximum 5).",
   "Saved": "Mentve",
   "Default": "Alapérték",
-  "Set as default": "Beállítás alapértelmezettként"
+  "Set as default": "Beállítás alapértelmezettként",
+  "Escape variables": "Változók kódolása",
+  "Invalid JSON": "Érvénytelen JSON",
+  "No matching placeholders.": "Nincs megfelelő helyőrző.",
+  "Fill draft": "Vázlat kitöltése",
+  "Validation": "Ellenőrzés",
+  "Not checked": "Nincs ellenőrizve",
+  "Compare": "Összehasonlítás",
+  "No differences": "Nincs eltérés",
+  "Events": "Események",
+  "Merged text": "Egyesített szöveg",
+  "First text": "Első szöveg",
+  "Preview truncated": "Csonkolt előnézet",
+  "Copy path": "Útvonal másolása",
+  "Pin another JSON response first.": "Előbb rögzítsen egy másik JSON-választ."
 }

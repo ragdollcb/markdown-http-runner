@@ -1,6 +1,7 @@
 **/*
 !dist/extension.js
 !response.html
+!stream.js
 !THIRD_PARTY_NOTICES.txt
 !preview.css
 !draft.js

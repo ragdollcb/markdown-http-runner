@@ -4,7 +4,7 @@ const { StringDecoder } = require('node:string_decoder');
 const { pipeline } = require('node:stream/promises');
 const { STATUS_CODES } = require('node:http');
 
-const variable = /\{\{\s*([\w.$-]+)\s*\}\}/g;
+const {variablePattern, encodeValue} = require('./fields');
 const requestLine = /^([A-Z]+)\s+(\S+)(?:\s+HTTP\/1\.[01])?$/i;
 const invalid = 'Use one enabled HTTP request per code block.';
 const unsupported = 'Scripts and file directives are not supported.';
@@ -23,9 +23,9 @@ function parseRequest(text, vars, t) {
   const method = match[1].toUpperCase();
   if (!['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'].includes(method)) throw Error(t(invalid));
   function expand(input) {
-    const result = input.replace(variable, (_, key) => {
+    const result = input.replace(variablePattern, (_, key, mode) => {
       if (!Object.hasOwn(vars, key)) throw Error(t('Missing variable: {0}', key));
-      return String(vars[key]);
+      return encodeValue(vars[key],mode);
     });
     if (result.includes('{{')) throw Error(t(invalid));
     return result;

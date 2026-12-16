@@ -62,19 +62,61 @@ function requestFields(lines, entry) {
   return result;
 }
 
+const variablePattern = /\{\{\s*([\w.$-]+)\s*(?:\|(url|json))?\s*\}\}/g;
+function encodeValue(input,mode) {
+  const value = String(input);
+  if (mode === 'url') return encodeURIComponent(value);
+  if (mode === 'json') return JSON.stringify(value).slice(1,-1);
+  return value;
+}
+
+// 只为查询值和 JSON 引号内的变量提供修复，不推断整个地址或 JSON 对象。
+function placement(source,index) {
+  const boundary = /\r?\n[ \t]*\r?\n/.exec(source);
+  if (boundary && index >= boundary.index + boundary[0].length) {
+    const before = source.slice(boundary.index + boundary[0].length,index);
+    if (!/^\s*[{[]/.test(before)) return 'body';
+    let quoted = false;
+    for (let i=0;i<before.length;i++) {
+      if (before[i] === '\\') i++;
+      else if (before[i] === '"') quoted = !quoted;
+    }
+    return quoted ? 'json' : 'body';
+  }
+  const line = source.slice(source.lastIndexOf('\n',index-1)+1,index);
+  if (/^\s*(?:[A-Z]+\s+|[?&])/i.test(line)) {
+    if (/[?&][^&#=?\s]+=[^&#\s]*$/.test(line)) return 'url';
+    return 'path';
+  }
+  return 'header';
+}
+
 function expandDraft(source, values, hide) {
   const slots = [];
   let offset = 0;
-  const text = source.replace(/\{\{\s*([\w.$-]+)\s*\}\}/g, (raw, name, index) => {
+  const text = source.replace(variablePattern, (raw, name, mode, index) => {
     if (hide || !Object.hasOwn(values, name)) return raw;
-    const value = String(values[name]);
-    if (/[\r\n\0]/.test(value)) return raw;
+    const value = encodeValue(values[name],mode);
+    let fix;
+    if (!mode && /[&+#%\s"\\\x00-\x1f]/.test(value)) {
+      const location = placement(source,index);
+      if ((location === 'url' && /[&+#\s]|%(?![\da-f]{2})/i.test(value)) ||
+          (location === 'json' && /["\\\x00-\x1f]/.test(value))) {
+        fix = {source:'{{' + name + '|' + location + '}}',text:encodeValue(value,location)};
+      }
+    }
+    if (/[\r\n\0]/.test(value)) {
+      if (!fix) return raw;
+      const start = index + offset;
+      slots.push({start,end:start+raw.length,source:raw,fix});
+      return raw;
+    }
     const start = index + offset;
-    slots.push({ start, end: start + value.length, source: raw });
+    slots.push({ start, end: start + value.length, source: raw, fix });
     offset += value.length - raw.length;
     return value;
   });
   return { text, slots };
 }
 
-module.exports = { requestFields, expandDraft };
+module.exports = { requestFields, expandDraft, variablePattern, encodeValue, placement };

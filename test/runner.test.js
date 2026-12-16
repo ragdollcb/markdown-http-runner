@@ -46,7 +46,7 @@ function fixture(method = 'GET', policy, directory) {
     vscode: api,
     './editors': require('../editors'),
     './http': require('../http'),
-    './response': { responseView: () => ({ dispose() {}, missing: (...args) => calls.push(['missing',...args]), send: (_, req, template) => calls.push(['request', req, template]) }) },
+    './response': { responseView: () => ({ dispose() {}, missing: (...args) => calls.push(['missing',...args]), send: (_, req, template, resend, values, fields, reuse) => calls.push(['request', req, template, reuse]) }) },
     './privacy': require('../privacy'),
     './fields': require('../fields'),
     './presets': require('../presets'),
@@ -573,4 +573,19 @@ test('pinned responses retain their own panel and release all views on clear', a
   assert.equal(panels[1].messages.at(-1).chunk,'third');
   view.dispose();
   assert.ok(panels.every(p=>p.closed));
+});
+
+test('reuse a field in a different draft without sending or changing Markdown', async () => {
+  const f = fixture();
+  f.envs.set('dev',{});
+  const original = f.document.getText();
+  const doc = original + '\n' + original.replace('/example','/other?session_id={{session_id}}');
+  f.document.getText = () => doc;
+  f.api.window.showQuickPick = async items => items[0];
+  await f.send();
+  const reuse = f.calls.find(c=>c[0]==='request')[3];
+  await reuse({path:['session_id'],raw:'"a&b#"',type:'string'},()=>true);
+  assert.equal(f.updates.findLast(m=>m.type==='load').text,'GET http://localhost/other?session_id=a%26b%23');
+  assert.equal(f.calls.filter(c=>c[0]==='request').length,1);
+  assert.equal(f.document.getText(),doc);
 });

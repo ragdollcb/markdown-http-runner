@@ -6,11 +6,13 @@
 [![GitHub stars](https://img.shields.io/github/stars/ragdollcb/markdown-http-runner?style=flat)](https://github.com/ragdollcb/markdown-http-runner/stargazers)
 [![Release workflow](https://img.shields.io/github/actions/workflow/status/ragdollcb/markdown-http-runner/publish.yml?label=release)](https://github.com/ragdollcb/markdown-http-runner/actions/workflows/publish.yml)
 
-**Run HTTP requests in VS Code’s Text Editor, Markdown Preview and Markdown Editor.** Change a parameter during a demo, send again and keep the example in your docs intact.
+**Run HTTP requests in VS Code’s Text Editor, Markdown Preview and Markdown Editor.** Try a preset, compare two responses and check the result against the Markdown table. Your examples stay intact.
 
 [Install from Marketplace](https://marketplace.visualstudio.com/items?itemName=monstercat.markdown-http-runner) · [简体中文](https://github.com/ragdollcb/markdown-http-runner/blob/main/README.zh-CN.md) · [Report an issue](https://github.com/ragdollcb/markdown-http-runner/issues)
 
-![VS Code sends a Paris search from Markdown, edits the draft to Tokyo, then shows Tokyo results while the document still says Paris](assets/demo.gif)
+![Pin Paris results, choose Tokyo in the inline draft, compare both responses and exit to the original Paris example](assets/demo.gif)
+
+**New in 0.3.6** · [Reuse a JSON value and compare results](#work-with-a-response) · [Escape variables](#escape-variable-values) · [Inspect SSE events](#streaming-responses)
 
 ## Where to find your requests
 
@@ -78,11 +80,20 @@ Content-Type: application/json
 
 {"city": "Paris"}
 ```
+
+### Response fields
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| city | string | yes | Selected city |
+| results | array | yes | Places to visit |
 ````
 
 **3. Open the built-in Markdown preview** with `Ctrl+Shift+V` (`Cmd+Shift+V` on macOS). Click **Send Request** to send the POST. If VS Code asks to open an extension link, check that it targets `monstercat.markdown-http-runner`.
 
-**4. Click Edit**, replace `Paris` with `Tokyo` and send from the panel. The response now lists Tokyo Tower and Ueno Park. The preview still says Paris.
+**4. Pin the Paris result** with 📌. Both fields should pass validation. In Markdown Preview, choose **Edit → city · Paris ▾ → Tokyo**, then **Send draft**.
+
+**5. Select Compare** in the Tokyo response. Look for `$.city` and `$.results[0]` to see Paris become Tokyo and the Louvre become Tokyo Tower. **Exit** returns to the original Paris example. The recording uses a local environment for the same URL.
 
 ## Parameter presets
 
@@ -142,6 +153,31 @@ Press Ctrl+Space for suggestions, ↑ / ↓ to navigate, Tab or Enter to accept 
 
 Selecting a value with **▾** or choosing **Apply** only changes the draft. Saved settings survive **Clear temporary data**. Masking hides preset controls.
 
+## Work with a response
+
+- **Fill draft**. Click a JSON value such as a session ID and choose a placeholder in another request in the same document. Matching names appear first. Only that occurrence changes. Nothing is sent or written to Markdown or your environment. Switching environments restores the draft from before the insertion, so keep any edits you want first. Masking disables insertion.
+- **Compare**. Pin a response, send another request and select Compare. The diff uses field paths, ignores object key order and compares array entries by index. Both responses must use the same masking mode. Comparing never resends requests.
+- **Validation**. Add a nearby Response fields table with Field, Type, Required and Description columns. Paths such as `data.items[].id` work. Click the summary to inspect missing required fields and type mismatches. Unknown types, absent optional fields and children of empty arrays are skipped.
+
+These tools work on complete JSON objects and arrays. Responses exceeding 65,536 UTF-16 code units, 4,096 nodes, 80 levels or the path budget, and responses with duplicate keys, remain available as raw text without analysis.
+
+### Escape variable values
+
+`{{name}}` still inserts the raw value. Use `{{name|url}}` for a query value and `{{name|json}}` inside a quoted JSON string. For example, the query value `a&b` becomes `a%26b`. Avoid encoding an already encoded value twice.
+
+```http
+POST {{base_url}}/search?q={{q|url}}
+Content-Type: application/json
+
+{"text":"{{text|json}}"}
+```
+
+In a draft, select **Escape variables** to fix detected risks together. The editor also flags malformed small JSON bodies. These hints do not block sending.
+
+### Streaming responses
+
+For `text/event-stream`, switch between the raw body, events and merged text. Merging recognizes plain text and common fields such as `choices[0].delta.content`, `answer` and `text`. First event and first text times are estimates based on received chunks. Event and text previews each stop at 524,288 UTF-16 code units. Return to Body to see the original data.
+
 ## Switch environments
 
 Replace the URL with `{{base_url}}/search`. Add a local `http-client.private.env.json` next to the Markdown file and keep it out of version control.
@@ -180,10 +216,14 @@ Choose **Clear temporary data** in the response panel or run **Markdown HTTP Run
 
 The extension reads environment files on demand without keeping a long-lived variable cache. It does not automatically save request history or write response files. Closing the source document clears its drafts and environment selection. Each response tab keeps its request and response available while hidden. Select **Clear** or close the tab to release its contents. New requests replace only unpinned responses. Closing the panel also cancels an active request.
 
+## Upgrading from 0.3.2
+
+Your environment files still work. In **Parameters**, the first value (index 0) is the default. Selecting another value changes only the draft. Missing variables now appear together in the response panel. Choose **Send once** to avoid saving them.
+
 ## Moving from 0.2
 
 - Requests now run directly through Undici. Review the destination before sending. The extension does not inherit httpYac settings, scripts, proxy configuration or cookies. Script blocks and file directives are rejected. Redirects are shown as responses.
-- Use GET, HEAD, POST, PUT, PATCH, DELETE or OPTIONS with an absolute HTTP(S) URL. Separate headers and the UTF-8 body with a blank line. Values are substituted as text.
+- Use GET, HEAD, POST, PUT, PATCH, DELETE or OPTIONS with an absolute HTTP(S) URL. Separate headers and the UTF-8 body with a blank line. Values are substituted as text unless you use an [escape filter](#escape-variable-values).
 - The panel handles one request at a time, including live SSE updates. **Cancel** stops the client. The response panel's send button rechecks the original or unchanged draft and uses the current environment. **HTTP request** shows the resolved text captured at send time. Select **Template** to inspect the original placeholders. The decoded body limit is 16 MiB.
 
 ## Good to know

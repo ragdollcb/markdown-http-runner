@@ -85,6 +85,12 @@ section { display:grid; grid-template-columns:minmax(0,1fr); gap:4px }
 #once { background:var(--vscode-button-background); color:var(--vscode-button-foreground) }
 #saveSend { background:var(--vscode-button-secondaryBackground); color:var(--vscode-button-secondaryForeground) }
 body:has(#fill:not([hidden])) :is(section,nav,#tools,#result,#action,#pin) { display:none }
+#summary:not(:empty) {font-size:.93em;color:var(--vscode-descriptionForeground);padding:4px 10px}
+#summary button {padding:3px 6px;background:var(--vscode-toolbar-hoverBackground);color:var(--vscode-textLink-foreground)}
+#summary button.fail {color:var(--vscode-errorForeground)}
+.scalar {cursor:pointer; border-radius:3px}
+.scalar:hover,.scalar:focus {text-decoration:underline dotted; background:var(--vscode-toolbar-hoverBackground)}
+body:has(#fill:not([hidden])) #summary {display:none}
 </style>
 </head>
 <body>
@@ -94,15 +100,60 @@ body:has(#fill:not([hidden])) :is(section,nav,#tools,#result,#action,#pin) { dis
 <button type="submit" id="once"></button> <button type="submit" id="saveSend"></button><small></small>
 </form>
 <section><strong id="status" role="status"></strong><span id="metrics"></span></section>
-<nav><button id="body"></button><button id="headers"></button><button id="request"></button><button hidden id="fields"></button><button id="copy"></button><button id="copyCurl"></button></nav>
+<div id="summary"></div>
+<nav><button id="body"></button><button id="headers"></button><button id="request"></button><button hidden id="fields"></button><button hidden id="events"></button><button hidden id="merged"></button><button hidden id="check"></button><button hidden id="diff"></button><button hidden id="compare"></button><button id="copy"></button><button id="copyCurl"></button></nav>
 <div id="tools"><input type="search" id="find" maxlength="1024"><button id="back">↑</button><button id="next">↓</button><span id="pages" hidden><button id="prev">◀</button><span id="page"></span><button id="more">▶</button></span></div>
 <div id="result" data-waiting="true"><pre tabindex="0"></pre>
 <div id="skeleton" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
 <script nonce="__NONCE__">
+__STREAM__
 const api = acquireVsCodeApi();
 const el = id => document.getElementById(id);
 const output = document.querySelector('pre');
-const tabs = ['body','headers','request','fields'];
+const extra = ['events','merged','check','diff'];
+const tabs = ['body','headers','request','fields',...extra];
+let stream, hasFields, comparable;
+function resetExtra() {
+  comparable = hasFields = false;
+  stream = undefined;
+  el('summary').replaceChildren();
+  for (const key of [...extra,'compare']) el(key).hidden = true;
+}
+el('compare').onclick = () => api.postMessage({id,type:'compare'});
+function showCheck(result) {
+  if (!hasFields) return;
+  const summary = el('summary');
+  const button = document.createElement('button');
+  const counts = result ? '✓ ' + (result.checked-result.issues.length) + '   ✗ ' + result.issues.length : '';
+  const skipped = !result || result.limited ? labels.skipped : result.skipped ? labels.skipped+' '+result.skipped : '';
+  button.className = result?.issues.length ? 'fail' : '';
+  button.textContent = [labels.check,counts,skipped].filter(Boolean).join(' · ');
+  values.check = [button.textContent,...(result?.issues || [])].join('\n\n');
+  button.onclick = () => el('check').click();
+  summary.replaceChildren(button);
+}
+function showEvents(data) {
+  if (!stream) {
+    stream = eventStream();
+    el('events').hidden = el('merged').hidden = false;
+  }
+  const state = stream(data.chunk || '',data.elapsed);
+  values.events = state.preview;
+  values.merged = state.merged;
+  el('summary').textContent = [labels.events+' '+state.count,
+    state.first != null ? '#1 ≈ '+state.first+' ms' : '',
+    state.firstText != null ? labels.firstText+' ≈ '+state.firstText+' ms' : '',
+    state.limited ? labels.truncated : ''].filter(Boolean).join('  ·  ');
+  if (tab === 'events' || tab === 'merged') {
+    const top = output.scrollTop, follow = top + output.clientHeight >= output.scrollHeight-8;
+    if (query) search(0);
+    else {
+      if (follow) page = Math.max(0,Math.ceil(values[tab].length/size)-1);
+      display();
+      output.scrollTop = follow ? output.scrollHeight : top;
+    }
+  }
+}
 const hints = new Map();
 let waiting = false;
 let id, labels, done, tab = 'body', values = {body:'',headers:'',request:''}, curl = '';
@@ -261,6 +312,19 @@ function formatJSON(text) {
         note = hints.get(path) || hints.get(path.replaceAll('[]','')) || hints.get(key);
         if (note) span.title = note;
       }
+      if (comparable && span.className !== 'key') {
+        span.classList.add('scalar');
+        span.title = [labels.copy,labels.path,...(el('masked').textContent ? [] : [labels.reuse])].join(' · ');
+        span.setAttribute('role','button');
+        span.tabIndex = 0;
+        const offset = token.index;
+        span.onclick = () => {
+          if (window.getSelection().isCollapsed) api.postMessage({id,type:'value',offset});
+        };
+        span.onkeydown = e => {
+          if (e.key === 'Enter' || e.key === ' ') {e.preventDefault();span.click();}
+        };
+      }
       parent.append(span);
     }
   }
@@ -319,6 +383,7 @@ el('clearAll').onclick = () => api.postMessage({id,type:'clearAll'});
 el('action').onclick = () => api.postMessage({id,type:done?'resend':'cancel'});
 el('clear').onclick = () => {
   api.postMessage({id,type:'clear'});
+  resetExtra();
   el('pin').hidden = el('fill').hidden = true;
   el('inputs').replaceChildren();
   id = undefined;
@@ -340,6 +405,10 @@ el('clear').onclick = () => {
 window.onmessage = ({data}) => {
   if (data.labels) {
     ({id,labels} = data);
+    resetExtra();
+    el('compare').textContent = labels.compare;
+    labels.diff = '±';
+    hasFields = !!data.fields?.length;
     tab = 'body';
     el('pin').hidden = true;
     el('pin').title = labels.pin;
@@ -369,7 +438,7 @@ window.onmessage = ({data}) => {
     template = data.template || '';
     toggle.textContent = labels.template;
     toggle.setAttribute('aria-pressed', 'false');
-    values = {body:'',headers:'',request:resolved,fields:fields.join('\n\n')};
+    values = {body:'',headers:'',events:'',merged:'',check:'',diff:'',request:resolved,fields:fields.join('\n\n')};
     for (const key of [...tabs,'copy','copyCurl','clear','clearAll']) el(key).textContent = labels[key];
     showFill(data);
     el('method').textContent = data.method || '';
@@ -391,6 +460,12 @@ window.onmessage = ({data}) => {
     return;
   }
   if (!id || data.id !== id) return;
+  if (data.diff !== undefined) {
+    values.diff = data.diff;
+    el('diff').hidden = false;
+    el('diff').click();
+    return;
+  }
   if (data.fillError) {
     el('fillError').textContent = data.fillError;
     return;
@@ -419,8 +494,13 @@ window.onmessage = ({data}) => {
     const download = Math.max(0, data.elapsed - data.firstByte).toFixed(1);
     el('metrics').textContent += '  ·  ' + labels.connect + ' ' + connection + '  ·  TTFB ≈ ' + data.firstByte + ' ms  ·  ' + labels.download + ' ' + download + ' ms';
     values.headers = Object.entries(data.headers).map(([k,v]) => k + ': ' + v).join('\n');
+    if (data.done) {
+      comparable = !!data.comparable;
+      el('compare').hidden = !comparable;
+    }
     const previous = values.body.length;
     values.body += data.binary ? labels.binary + ' · ' + (data.mime || '—') : data.chunk;
+    if (/^text\/event-stream\b/i.test(data.headers['content-type'] || data.mime || '')) showEvents(data);
     if (tab === 'headers' || (tab === 'body' && data.binary)) display();
     else if (tab === 'body' && values.body.length >= size) {
       pages();
@@ -434,6 +514,7 @@ window.onmessage = ({data}) => {
     if (done && tab === 'body' && values.body.length < size && !query) formatJSON(values.body);
   }
   if (done) {
+    if (!stream) showCheck(data.check);
     el('pin').hidden = false;
     el('clear').disabled = false;
     el('action').textContent = '↻ ' + labels.send;

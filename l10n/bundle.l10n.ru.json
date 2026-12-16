@@ -71,5 +71,19 @@
   "Close a pinned response first (limit 5).": "Сначала закройте закреплённый ответ (не более 5).",
   "Saved": "Сохранено",
   "Default": "По умолчанию",
-  "Set as default": "Сделать значением по умолчанию"
+  "Set as default": "Сделать значением по умолчанию",
+  "Escape variables": "Экранировать переменные",
+  "Invalid JSON": "Неверный JSON",
+  "No matching placeholders.": "Нет подходящих заполнителей.",
+  "Fill draft": "Заполнить черновик",
+  "Validation": "Проверка",
+  "Not checked": "Не проверено",
+  "Compare": "Сравнить",
+  "No differences": "Нет различий",
+  "Events": "События",
+  "Merged text": "Объединённый текст",
+  "First text": "Первый текст",
+  "Preview truncated": "Просмотр сокращён",
+  "Copy path": "Копировать путь",
+  "Pin another JSON response first.": "Сначала закрепите другой ответ JSON."
 }

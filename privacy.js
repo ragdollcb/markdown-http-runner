@@ -1,3 +1,4 @@
+const {variablePattern,encodeValue} = require('./fields');
 // 对常见凭据字段做展示层脱敏，发送的原始对象不变。
 const sensitive = /(?:authorization|cookie|token|secret|password|passwd|pwd|api[-_]?key|access[-_]?key|private[-_]?key|session(?:[-_]?id)?|signature|(?:^|[-_.])sign|credentials?)$/i;
 const mask = '***';
@@ -68,20 +69,19 @@ function maskingEnabled(vscode) {
 // 只传递当前请求引用的变量。忽略请求行之前的注释，和解析器一致。
 function requestDetails(template, values, hide) {
   const text = template.replace(/^(?:[ \t]*(?:#.*|\/\/.*)?\r?\n)*/, '');
-  const variable = /\{\{\s*([\w.$-]+)\s*\}\}/g;
   const hidden = new Set();
   if (hide) {
     // 即使变量取名为 value，也不能展示 Authorization 等敏感字段的映射。
     const keys = [];
-    const marked = text.replace(variable, (_, key) => 'MHR_VAR_' + keys.push(key) + '_');
+    const marked = text.replace(variablePattern, (_, key) => 'MHR_VAR_' + keys.push(key) + '_');
     const visible = new Set(maskText(marked).match(/MHR_VAR_\d+_/g));
     keys.forEach((key, i) => {
       if (sensitive.test(key) || !visible.has('MHR_VAR_' + (i + 1) + '_')) hidden.add(key);
     });
   }
-  const resolved = text.replace(variable, (raw, key) => {
+  const resolved = text.replace(variablePattern, (raw, key, mode) => {
     if (!Object.hasOwn(values, key)) return raw;
-    return hidden.has(key) ? mask : String(values[key]);
+    return hidden.has(key) ? mask : encodeValue(values[key],mode);
   });
   return { resolved: hide ? maskText(resolved) : resolved };
 }

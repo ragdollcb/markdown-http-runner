@@ -71,5 +71,19 @@
   "Close a pinned response first (limit 5).": "고정된 응답을 먼저 닫으세요(최대 5개).",
   "Saved": "저장됨",
   "Default": "기본값",
-  "Set as default": "기본값으로 설정"
+  "Set as default": "기본값으로 설정",
+  "Escape variables": "변수 이스케이프",
+  "Invalid JSON": "잘못된 JSON",
+  "No matching placeholders.": "일치하는 자리 표시자가 없습니다.",
+  "Fill draft": "초안 채우기",
+  "Validation": "검증",
+  "Not checked": "미확인",
+  "Compare": "비교",
+  "No differences": "차이 없음",
+  "Events": "이벤트",
+  "Merged text": "병합된 텍스트",
+  "First text": "첫 텍스트",
+  "Preview truncated": "미리 보기 잘림",
+  "Copy path": "경로 복사",
+  "Pin another JSON response first.": "먼저 다른 JSON 응답을 고정하세요."
 }

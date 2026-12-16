@@ -4,8 +4,8 @@ const { readFileSync } = require('node:fs');
 
 const { environmentStore } = require('./environments');
 const { responseView } = require('./response');
-const { registerEditors } = require('./editors');
-const { requestFields, expandDraft } = require('./fields');
+const { registerEditors,requestBlocks } = require('./editors');
+const { requestFields, expandDraft, variablePattern, encodeValue, placement } = require('./fields');
 const { relevantPresets, requestParameters, presetKeys, presetLiteral } = require('./presets');
 const { randomBytes, createDecipheriv } = require('node:crypto');
 const { maskingEnabled } = require('./privacy');
@@ -95,7 +95,16 @@ function activate(context) {
       matchOnDescription: true, canPickMany: true, ignoreFocusOut: true
     });
     if (!picked || session !== generation || !requests.has(entry.id)) return;
-    environments.selected.set(key, picked.map(item => item.label));
+    const next = picked.map(item => item.label);
+    if (previous.length !== next.length || next.some((name,i)=>name!==previous[i])) {
+      for (const block of requests.values()) {
+        if (block.uri.toString() !== key || !Object.hasOwn(block,'beforeReuse')) continue;
+        block.draft = block.beforeReuse;
+        delete block.beforeReuse;
+        delete block.key;
+      }
+      environments.selected.set(key,next);
+    } else if (!environments.selected.has(key)) environments.selected.set(key,next);
     if (parameters && requests.get(parameters.requestId)?.uri.toString() === key) parameters.dispose();
     await reloadDraft(uri, envs);
   }
@@ -126,7 +135,7 @@ function activate(context) {
     const headerKeys = new Map(Object.keys(config).map(k => [k.toLowerCase(),k]));
     for (const source of new Set([entry.draft, entry.original])) {
       if (!source) continue;
-      for (const match of source.matchAll(/\{\{\s*([\w.$-]+)\s*\}\}/g)) names.add(match[1]);
+      for (const match of source.matchAll(variablePattern)) names.add(match[1]);
       if (hide) continue;
       for (const param of requestParameters(expandDraft(source, values, false))) {
         const variable = param.variable || (param.kind === 'variable' ? param.key : undefined);
@@ -217,7 +226,7 @@ function activate(context) {
 
   const presetLabels = {
     presets:t('Parameter presets'), search:t('Search or enter a value'), apply:t('Apply'),
-    invalid:t('Check the value type.')
+    encode:t('Escape variables'), invalidJSON:t('Invalid JSON'), invalid:t('Check the value type.')
   };
 
   function draftData(entry, original, fields, values, config, hide) {
@@ -377,6 +386,7 @@ function activate(context) {
     entry.fields = requestFields(render.lines, entry).input;
     const data = draftData(entry, original, entry.fields,
       render.values || {}, render.presets, render.hide);
+    entry.encodingRisk = data.initial.slots.some(slot => slot.fix);
     if (data.draft === data.initial) delete data.draft;
     entry.key ??= randomBytes(32);
     const payload = Buffer.from(JSON.stringify({
@@ -417,6 +427,51 @@ function activate(context) {
     if (action === 'apply' && extra.length === 1) return applyInline(id, extra[0]);
     if (extra.length) return stale();
     return invoke(id, action);
+  }
+
+  // 仅允许将用户点选的标量写入同文档的占位符，不自动执行目标请求。
+  function reuseValue(sourceId,names,version) {
+    return async (node,alive) => {
+      const source = requests.get(sourceId);
+      if (!source) return stale();
+      const doc = vscode.workspace.textDocuments.find(d => d.uri.toString() === source.uri.toString());
+      const valid = () => doc && !doc.isClosed && doc.version === version && alive() &&
+        requests.has(sourceId) && names === environments.selected.get(source.uri.toString()) &&
+        vscode.workspace.isTrusted && !maskingEnabled(vscode);
+      if (!valid()) return stale();
+      const key = node.path.at(-1);
+      const options = [];
+      for (const token of requestBlocks(doc.getText())) {
+        const id = register(source.uri,token);
+        if (id === sourceId) continue;
+        const block = requests.get(id);
+        const text = block.draft ?? token.content.slice(0,-1);
+        for (const match of text.matchAll(variablePattern)) {
+          const mode = placement(text,match.index);
+          const line = text.slice(0,match.index).split('\n').length + block.start + 1;
+          if (mode === 'header' && !/^[^:\s]+:/.test(text.slice(text.lastIndexOf('\n',match.index)+1,match.index))) continue;
+          if (mode === 'path' && !/^(?:[a-z]+\s+)(?:https?:\/\/[^/]+|\{\{[^}]+\}\})\//i.test(text.slice(text.lastIndexOf('\n',match.index)+1,match.index))) continue;
+          options.push({label:match[0]+' · #'+line,description:token.content.split('\n')[0].slice(0,100),
+            block,text,match,mode,draft:block.draft});
+        }
+      }
+      if (!options.length) return vscode.window.showInformationMessage(t('No matching placeholders.'));
+      options.sort((a,b)=>Number(b.match[1]===key)-Number(a.match[1]===key));
+      const item = await vscode.window.showQuickPick(options,{title:t('Fill draft'),matchOnDescription:true});
+      if (!item) return;
+      const {block,text,match,mode,draft} = item;
+      if (!valid() || !requests.has(block.id) || block.draft !== draft || sending.has(block.slot)) return stale();
+      const value = node.type === 'string' ? JSON.parse(node.raw) : node.raw;
+      if ((mode === 'path' && (value === '.' || value === '..')) || value.includes('{{') || (mode === 'header' && /[\r\n\0]/.test(value))) throw Error(t('Check the value type.'));
+      const jsonBody = mode === 'body' && (/^content-type:[^\n;]*\bjson\b/im.test(text.split(/\n[ \t]*\n/,1)[0]) ||
+        /\n[ \t]*\n\s*[{[]/.test(text));
+      const literal = jsonBody ? node.raw : encodeValue(value,mode === 'path' ? 'url' : mode);
+      if (mode === 'body' && !jsonBody && /[\r\n\0]/.test(value)) throw Error(t('Check the value type.'));
+      if (!Object.hasOwn(block,'beforeReuse')) block.beforeReuse = draft;
+      block.draft = text.slice(0,match.index) + literal + text.slice(match.index+match[0].length);
+      await run(block,'edit');
+      refreshEnvironment();
+    };
   }
 
   // 响应面板可能比文档存活更久，重发只保存标识和摘要。
@@ -475,7 +530,7 @@ function activate(context) {
       const { parseRequest, createTransport } = require('./http');
       const values = valuesFor(entry.uri, envs);
       const source = template.replace(/^(?:[ \t]*(?:#.*|\/\/.*)?\r?\n)*/, '');
-      const missing = [...new Set([...source.matchAll(/\{\{\s*([\w.$-]+)\s*\}\}/g)]
+      const missing = [...new Set([...source.matchAll(variablePattern)]
         .map(m => m[1]).filter(key => !Object.hasOwn(values,key)))];
       const resend = makeResend(entry.id, action, edited && digest(draft));
       const valid = () => (!fill || fill.active()) && session === generation && vscode.workspace.isTrusted &&
@@ -518,7 +573,7 @@ function activate(context) {
       if (!transport) {
         transport = createTransport();
       }
-      await response.send(transport, request, template, resend, values, requestFields(lines, entry).output);
+      await response.send(transport, request, template, resend, values, requestFields(lines, entry).output, reuseValue(entry.id,names,version));
     } catch (error) {
       if (fill) throw error;
       vscode.window.showWarningMessage(error.message);
@@ -559,6 +614,7 @@ function activate(context) {
           '<a href="' + href + '/edit" class="mhr-edit">' + escapeHtml(t('Edit')) + '</a>' +
           '<a href="' + href + '/environment" class="mhr-env" data-selected="' + selected +
           '" title="' + envLabel.replaceAll('"', '&quot;') + '"><span>' + envLabel + '</span></a>' + variablesLink(href) +
+          (draftData && requests.get(id).encodingRisk ? '<span class="mhr-warning">⚠ ' + escapeHtml(t('Escape variables')) + '</span>' : '') +
           (draftData ? fieldList(requests.get(id).fields) : '') + '</div>\n' + html;
       };
       return md;
@@ -584,6 +640,7 @@ function activate(context) {
     for (const entry of requests.values()) {
       delete entry.original;
       delete entry.draft;
+      delete entry.beforeReuse;
       delete entry.fields;
       delete entry.key;
       delete entry.sequence;

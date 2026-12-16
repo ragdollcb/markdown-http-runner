@@ -71,5 +71,19 @@
   "Close a pinned response first (limit 5).": "最多釘選 5 個回應，請先關閉或取消釘選一個。",
   "Saved": "已儲存",
   "Default": "預設",
-  "Set as default": "設為預設值"
+  "Set as default": "設為預設值",
+  "Escape variables": "跳脫變數",
+  "Invalid JSON": "JSON 格式錯誤",
+  "No matching placeholders.": "沒有可填入的預留位置。",
+  "Fill draft": "填入草稿",
+  "Validation": "輸出驗證",
+  "Not checked": "未驗證",
+  "Compare": "比較",
+  "No differences": "沒有差異",
+  "Events": "事件",
+  "Merged text": "合併文字",
+  "First text": "首段文字",
+  "Preview truncated": "預覽已截斷",
+  "Copy path": "複製路徑",
+  "Pin another JSON response first.": "請先釘選另一個 JSON 回應。"
 }

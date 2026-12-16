@@ -61,12 +61,12 @@ function requestParameters({text, slots = []}) {
     }
   }
   const references = [...slots];
-  for (const match of text.matchAll(/\{\{\s*[\w.$-]+\s*\}\}/g)) {
+  for (const match of text.matchAll(/\{\{\s*[\w.$-]+\s*(?:\|(?:url|json))?\s*\}\}/g)) {
     if (match.index < request.index || slots.some(s => s.start <= match.index && match.index < s.end)) continue;
     references.push({source:match[0],start:match.index,end:match.index + match[0].length});
   }
   for (const {source,start,end} of references) {
-    const key = source.slice(2,-2).trim();
+    const key = source.slice(2,-2).split('|')[0].trim();
     const exact = result.find(p => p.start === start && p.end === end ||
       p.kind === 'body' && p.type === 'string' && p.start + 1 === start && p.end - 1 === end);
     if (exact) exact.variable = key;

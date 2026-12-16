@@ -71,5 +71,19 @@
   "Close a pinned response first (limit 5).": "Nejprve zavřete připnutou odpověď (limit 5).",
   "Saved": "Uloženo",
   "Default": "Výchozí",
-  "Set as default": "Nastavit jako výchozí"
+  "Set as default": "Nastavit jako výchozí",
+  "Escape variables": "Escapovat proměnné",
+  "Invalid JSON": "Neplatný JSON",
+  "No matching placeholders.": "Žádné odpovídající zástupné symboly.",
+  "Fill draft": "Vyplnit koncept",
+  "Validation": "Ověření",
+  "Not checked": "Nezkontrolováno",
+  "Compare": "Porovnat",
+  "No differences": "Bez rozdílů",
+  "Events": "Události",
+  "Merged text": "Sloučený text",
+  "First text": "První text",
+  "Preview truncated": "Zkrácený náhled",
+  "Copy path": "Kopírovat cestu",
+  "Pin another JSON response first.": "Nejprve připněte jinou odpověď JSON."
 }

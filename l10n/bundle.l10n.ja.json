@@ -71,5 +71,19 @@
   "Close a pinned response first (limit 5).": "先に固定したレスポンスを閉じてください（上限5件）。",
   "Saved": "保存済み",
   "Default": "既定",
-  "Set as default": "既定値に設定"
+  "Set as default": "既定値に設定",
+  "Escape variables": "変数をエスケープ",
+  "Invalid JSON": "無効な JSON",
+  "No matching placeholders.": "一致するプレースホルダーがありません。",
+  "Fill draft": "下書きに挿入",
+  "Validation": "検証",
+  "Not checked": "未検証",
+  "Compare": "比較",
+  "No differences": "差分なし",
+  "Events": "イベント",
+  "Merged text": "結合テキスト",
+  "First text": "最初のテキスト",
+  "Preview truncated": "プレビューを省略",
+  "Copy path": "パスをコピー",
+  "Pin another JSON response first.": "先に別の JSON レスポンスをピン留めしてください。"
 }

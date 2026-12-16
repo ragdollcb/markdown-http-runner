@@ -1,7 +1,7 @@
 // 预览和两种草稿编辑器使用同一套 HTTP 分词规则。
 function httpTokens(text, token) {
   function parts(text,kind) {
-    for (const part of text.split(/(\{\{\s*[\w.$-]+\s*\}\})/g)) {
+    for (const part of text.split(/(\{\{\s*[\w.$-]+\s*(?:\|(?:url|json))?\s*\}\})/g)) {
       if (part) token(part,part.startsWith('{{') ? 'var' : kind);
     }
   }

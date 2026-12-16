@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.6 · 2026-12-16
+
+- Add optional URL and JSON variable escaping, draft warnings and a one-click fix.
+- Fill another draft from JSON values, copy paths and compare against pinned responses.
+- Check required fields and types against Markdown response tables.
+- Inspect SSE events, merged text and approximate first text timing.
+
 ## 0.3.5
 
 - Highlight editable HTTP drafts and suggest variable names and matching values as you type.

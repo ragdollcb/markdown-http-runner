@@ -6,11 +6,13 @@
 [![GitHub stars](https://img.shields.io/github/stars/ragdollcb/markdown-http-runner?style=flat)](https://github.com/ragdollcb/markdown-http-runner/stargazers)
 [![Release workflow](https://img.shields.io/github/actions/workflow/status/ragdollcb/markdown-http-runner/publish.yml?label=release)](https://github.com/ragdollcb/markdown-http-runner/actions/workflows/publish.yml)
 
-**在 VS Code 的文本编辑器、Markdown Preview 和 Markdown Editor 里直接调接口。** 演示时临时改个参数，再发一次请求，文档里的示例照旧。
+**在 VS Code 的文本编辑器、Markdown Preview 和 Markdown Editor 里直接调接口。** 切换预选值、对比两次响应、用文档表格校验出参，原始示例保持不变。
 
 [安装扩展](https://marketplace.visualstudio.com/items?itemName=monstercat.markdown-http-runner) · [English](https://github.com/ragdollcb/markdown-http-runner/blob/main/README.md) · [反馈问题](https://github.com/ragdollcb/markdown-http-runner/issues)
 
-![从 Markdown 发送巴黎查询，在底部把草稿改为东京后重发，右侧返回东京景点，左侧原文仍是巴黎](assets/demo.gif)
+![固定巴黎查询结果，在预览内选择东京并发送草稿，对比两次响应后退出，原文仍是巴黎](assets/demo.gif)
+
+**0.3.6 新功能** · [复用响应值、对比与校验](#从响应继续调试) · [变量转义](#变量转义) · [查看 SSE 事件](#流式响应)
 
 ## 三种打开方式
 
@@ -78,11 +80,20 @@ Content-Type: application/json
 
 {"city": "Paris"}
 ```
+
+### 响应参数
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| city | string | 是 | 所选城市 |
+| results | array | 是 | 景点列表 |
 ````
 
 **3. 打开内置 Markdown 预览。** 按 `Ctrl+Shift+V`（macOS 为 `Cmd+Shift+V`），点击 **发送请求** 即可发送 POST。若 VS Code 提示打开扩展链接，请核对目标为 `monstercat.markdown-http-runner`。
 
-**4. 点击编辑**，把 `Paris` 改成 `Tokyo`，点击 **发送草稿**。右侧会返回东京塔和上野公园，左侧文档中仍是巴黎。
+**4. 点击 📌 固定巴黎的响应。** 此时出参校验应显示两项通过。在 Markdown 预览里点击 **编辑 → city · Paris ▾ → Tokyo**，再点 **发送草稿**。
+
+**5. 在东京的响应里点击「对比」。** 差异中可看到 `$.city` 从 Paris 变成 Tokyo，`$.results[0]` 从 Louvre 变成 Tokyo Tower。点 **退出** 回到原来的巴黎示例。演示 GIF 使用本地环境变量填入服务地址。
 
 ## 参数预选值
 
@@ -145,6 +156,31 @@ Content-Type: application/json
 
 `Content-Type`、`Accept`、`Cache-Control` 自带常用选项，其他参数使用环境配置和 Markdown 表格提供的预选值。选项按环境、表格、内置值的顺序合并去重。切换请求头不会自动转换正文格式。
 
+## 从响应继续调试
+
+- **填入草稿**。点击响应 JSON 里的值，例如 `session_id` 的值，选择「填入草稿」，再选同一文档另一个请求里的 `{{session_id}}`。同名项排在前面。只替换选中的一处，不会自动发送、写回 Markdown 或保存到环境。切换环境会恢复填入前的草稿，请先保留需要的修改。启用脱敏时不提供填入操作。
+- **对比**。固定一份响应，再发送另一个请求，点「对比」。按字段路径显示旧值和新值，对象键顺序不影响结果，数组按下标比较。只对比相同脱敏模式的已有结果，不重发。
+- **出参校验**。在接口附近的「响应参数」表中写上「字段、类型、必填、说明」。可写 `data.items[].id`。点击校验摘要查看缺失的必填字段和类型不符的路径。未知类型、未出现的可选项和空数组的子项会跳过。
+
+以上分析适用于完整 JSON 对象或数组。超过 65,536 个 UTF-16 代码单元、4,096 个节点、80 层或路径预算，以及存在重复键时，会跳过分析，仍可查看原文。
+
+### 变量转义
+
+`{{name}}` 仍按原文替换。查询值用 `{{name|url}}`，JSON 字符串在引号内用 `{{name|json}}`。例如 `a&b` 作为查询值发送为 `a%26b`。已编码的值不要重复转义。
+
+```http
+POST {{base_url}}/search?q={{q|url}}
+Content-Type: application/json
+
+{"text":"{{text|json}}"}
+```
+
+编辑草稿时，点击「转义变量」可一次修复检测到的风险。小型 JSON 请求体有语法错误时也会提示。提示不会阻止直接发送。
+
+### 流式响应
+
+`text/event-stream` 提供正文、事件和合并文本。合并支持普通文本和常见的 `choices[0].delta.content`、`answer`、`text` 等字段。首事件和首段文本时间按收到的分块估算。事件预览和合并文本各限 524,288 个 UTF-16 代码单元，截断后可切回正文查看。
+
 ## 切换环境
 
 把请求地址换成 `{{base_url}}/search`，在 Markdown 文件同目录下创建 `http-client.private.env.json`，并将私有环境文件排除在版本控制之外。
@@ -181,10 +217,14 @@ Content-Type: application/json
 
 插件按需读取环境文件，不长期缓存变量，不自动保存请求历史或生成响应文件。关闭源文档会清除草稿和环境选择。每个响应标签页独立保留请求模板和响应，切换到其他标签页时仍可查看。点击 **清空** 或关闭标签页可释放内容。新请求只会替换未固定的响应。关闭响应面板也会中止正在接收的请求。
 
+## 从 0.3.2 升级
+
+原有环境文件可继续使用。「参数」中第 0 项是默认值，选择其他值只修改草稿。缺失的变量会在响应面板集中列出，临时使用时选择「仅本次发送」即可，无需保存。
+
 ## 从 0.2 升级
 
 - 请求改由 Undici 直连。发送前请核对目标地址。插件不继承 httpYac 设置、脚本、代理配置或 Cookie。遇到脚本块和文件指令会阻止发送。重定向直接显示原始响应。
-- 支持 GET、HEAD、POST、PUT、PATCH、DELETE 和 OPTIONS，地址须为完整的 HTTP(S) URL。请求头与 UTF-8 正文之间留一个空行。变量按原始文本替换。
+- 支持 GET、HEAD、POST、PUT、PATCH、DELETE 和 OPTIONS，地址须为完整的 HTTP(S) URL。请求头与 UTF-8 正文之间留一个空行。变量默认按原始文本替换，也可以显式使用[变量转义](#变量转义)。
 - 响应面板一次处理一个请求，支持 SSE 流式显示。点击 **取消** 可停止客户端接收。面板内重发会重新核对原文或未变动的草稿，使用当前环境。**HTTP 请求内容** 默认显示发送时替换后的内容，点击 **模板** 查看原占位符。解码后的响应正文上限为 16 MiB。
 
 ## 使用说明

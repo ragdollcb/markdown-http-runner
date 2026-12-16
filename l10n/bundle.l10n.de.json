@@ -71,5 +71,19 @@
   "Close a pinned response first (limit 5).": "Schließen Sie zuerst eine angeheftete Antwort (maximal 5).",
   "Saved": "Gespeichert",
   "Default": "Standard",
-  "Set as default": "Als Standard festlegen"
+  "Set as default": "Als Standard festlegen",
+  "Escape variables": "Variablen maskieren",
+  "Invalid JSON": "Ungültiges JSON",
+  "No matching placeholders.": "Keine passenden Platzhalter.",
+  "Fill draft": "Entwurf ausfüllen",
+  "Validation": "Prüfung",
+  "Not checked": "Nicht geprüft",
+  "Compare": "Vergleichen",
+  "No differences": "Keine Unterschiede",
+  "Events": "Ereignisse",
+  "Merged text": "Zusammengeführter Text",
+  "First text": "Erster Text",
+  "Preview truncated": "Vorschau gekürzt",
+  "Copy path": "Pfad kopieren",
+  "Pin another JSON response first.": "Zuerst eine andere JSON-Antwort anheften."
 }
